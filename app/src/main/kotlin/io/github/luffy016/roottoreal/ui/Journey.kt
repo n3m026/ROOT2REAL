@@ -109,7 +109,7 @@ fun JournalList(entries: List<JournalEntity>) {
     if (entries.isEmpty()) { Text("No notes yet. SWIGO asks at the end of each floor.", style = MaterialTheme.typography.bodySmall, color = Muted); return }
     entries.take(60).forEach { j ->
         Column(Modifier.padding(vertical = 8.dp)) {
-            Text(friendlyDate(java.time.LocalDate.parse(j.logicalDate)) + (j.day?.let { ", floor $it" } ?: "") + " · " + FEELINGS[j.feeling],
+            Text(friendlyDate(kotlinx.datetime.LocalDate.parse(j.logicalDate)) + (j.day?.let { ", floor $it" } ?: "") + " · " + FEELINGS[j.feeling],
                 style = MaterialTheme.typography.titleSmall)
             Text(j.text, style = MaterialTheme.typography.bodyMedium, color = Muted)
         }

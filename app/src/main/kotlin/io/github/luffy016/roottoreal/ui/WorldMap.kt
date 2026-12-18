@@ -132,7 +132,7 @@ fun castles(a: Active, current: Int, records: List<DayRecordEntity>): List<Castl
         }
         val boss = if (state == CastleState.CURRENT) gates.firstOrNull { it >= current && it !in cleared } else null
         Castle(p, gates, range.count { it in cleared }, state,
-            boss?.let { java.time.temporal.ChronoUnit.DAYS.between(today, a.schedule.dateOf(it, a.plan)) })
+            boss?.let { io.github.luffy016.rtr.daysBetween(today, a.schedule.dateOf(it, a.plan)) })
     }
 }
 

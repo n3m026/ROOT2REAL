@@ -1,10 +1,10 @@
 package io.github.luffy016.rtr
 
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -101,8 +101,8 @@ class EngineTest {
     }
 
     @Test fun logicalDateUsesDayStart() {
-        val z = ZoneId.of("Europe/Berlin")
-        assertEquals(LocalDate.of(2027, 2, 28), Schedule.logicalDate(Instant.parse("2027-03-01T01:30:00Z"), z, LocalTime.of(4, 0)))
+        val z = TimeZone.of("Europe/Berlin")
+        assertEquals(LocalDate(2027, 2, 28), Schedule.logicalDate(Instant.parse("2027-03-01T01:30:00Z"), z, LocalTime(4, 0)))
     }
 
     @Test fun carryForwardRespectsCapsAndIsIdempotent() {
@@ -111,7 +111,7 @@ class EngineTest {
             {"id":"b","title":"B","type":"learn","durationMinutes":40},
             {"id":"c","title":"C","type":"learn","durationMinutes":10,"priority":"optional"}]}""")
         val s = Schedule(ok(SourceFile("t", json)))
-        val start = LocalDate.of(2027, 1, 4); val plan = Plan(start)
+        val start = LocalDate(2027, 1, 4); val plan = Plan(start)
         val c1 = s.close(start, plan, emptyMap())
         assertEquals(DayResult.MISSED, c1.record.result)
         val byKey = c1.updates.associateBy { it.instanceKey }
@@ -124,12 +124,12 @@ class EngineTest {
 
     @Test fun calendarResolutionWithPauseAndJoin() {
         val s = Schedule(ok(ex("minimal.rtr.json")))
-        val start = LocalDate.of(2027, 1, 1)
-        val plan = Plan(start, joinDay = 2, pauses = listOf(LocalDate.of(2027, 1, 2)..LocalDate.of(2027, 1, 3)))
-        assertIs<DayStatus.Paused>(s.status(LocalDate.of(2027, 1, 2), plan))
-        assertEquals(DayStatus.Journey(2), s.status(LocalDate.of(2027, 1, 4), plan))
+        val start = LocalDate(2027, 1, 1)
+        val plan = Plan(start, joinDay = 2, pauses = listOf(LocalDate(2027, 1, 2)..LocalDate(2027, 1, 3)))
+        assertIs<DayStatus.Paused>(s.status(LocalDate(2027, 1, 2), plan))
+        assertEquals(DayStatus.Journey(2), s.status(LocalDate(2027, 1, 4), plan))
         assertEquals(DayResult.BEFORE_ENROLLMENT, s.close(start, plan, emptyMap()).record.result)
-        assertEquals(DayStatus.Maintenance(1), s.status(LocalDate.of(2027, 1, 5), plan))
+        assertEquals(DayStatus.Maintenance(1), s.status(LocalDate(2027, 1, 5), plan))
     }
 
     @Test fun questionsPracticeCantGradeAreDroppedAtImport() {
@@ -148,7 +148,7 @@ class EngineTest {
         val r = ok(SourceFile("t", minimal((1..3).joinToString(",") { t(it) } + "," + t(4, gate = true),
             ""","settings":{"missedGate":{"repeatDays":2,"maxRepeats":1},"missedDay":{"carryForward":"required"}}""")))
         val s = Schedule(r)
-        val start = LocalDate.of(2027, 1, 1)
+        val start = LocalDate(2027, 1, 1)
         fun done(vararg keys: String) = keys.associateWith { Progress(it, Schedule.taskKeyOf(it), 0, start, TaskState.COMPLETED) }
         val gateDate = start.plusDays(3)
         val c = s.close(gateDate, Plan(start), done("t1", "t2", "t3"))
@@ -171,15 +171,15 @@ class EngineTest {
 
     @Test fun lockedUntilDependencyDone() {
         val s = Schedule(ok(ex("minimal.rtr.json")))
-        val plan = Plan(LocalDate.of(2027, 1, 1))
-        assertEquals(TaskState.LOCKED, s.mission(LocalDate.of(2027, 1, 2), plan, emptyMap()).items.single().state)
-        val done = mapOf("d1-read" to Progress("d1-read", "d1-read", 1, LocalDate.of(2027, 1, 1), TaskState.COMPLETED))
-        assertEquals(TaskState.AVAILABLE, s.mission(LocalDate.of(2027, 1, 2), plan, done).items.single().state)
+        val plan = Plan(LocalDate(2027, 1, 1))
+        assertEquals(TaskState.LOCKED, s.mission(LocalDate(2027, 1, 2), plan, emptyMap()).items.single().state)
+        val done = mapOf("d1-read" to Progress("d1-read", "d1-read", 1, LocalDate(2027, 1, 1), TaskState.COMPLETED))
+        assertEquals(TaskState.AVAILABLE, s.mission(LocalDate(2027, 1, 2), plan, done).items.single().state)
     }
 
     @Test fun srMatchesWorkedExample() {
         val sr = SrScheduler()
-        fun d(n: Long) = LocalDate.of(2027, 1, 1).plusDays(n)
+        fun d(n: Long) = LocalDate(2027, 1, 1).plusDays(n)
         val attempts = listOf(
             Attempt(d(10), Grade.GOOD, true), Attempt(d(11), Grade.GOOD, true), Attempt(d(14), Grade.AGAIN, true),
             Attempt(d(14), Grade.GOOD, true), Attempt(d(15), Grade.GOOD, true), Attempt(d(17), Grade.GOOD, true),
@@ -191,14 +191,14 @@ class EngineTest {
     }
 
     @Test fun overdueWallSuspendsNewCards() {
-        val today = LocalDate.of(2027, 1, 10)
+        val today = LocalDate(2027, 1, 10)
         val states = (1..50).associate { "c$it" to CardState(state = SrState.REVIEW, intervalDays = 1, due = today.minusDays(1)) }
         val q = ReciteQueue.build((1..60).map { "c$it" }, states, today, perDay = 20, maxNew = 10)
         assertEquals(20, q.size); assertTrue(q.all { it in states })
     }
 
     @Test fun oneQuestADayKeepsTheStreakAndTodayCountsAtOnce() {
-        val d0 = LocalDate.of(2027, 1, 1)
+        val d0 = LocalDate(2027, 1, 1)
         val recs = listOf(DayResult.COMPLETE, DayResult.PARTIAL, DayResult.COMPLETE).mapIndexed { i, r -> DayRecord(d0.plusDays(i.toLong()), i, r, 0, 0) }
         assertEquals(3, Streaks.current(recs, null))                                              // partial (one quest) keeps it
         assertEquals(4, Streaks.current(Streaks.withToday(recs, d0.plusDays(3), activeToday = true), null))
@@ -209,7 +209,7 @@ class EngineTest {
 
     @Test fun xpLevelsAndStreaks() {
         assertEquals(1, Xp.level(0)); assertEquals(2, Xp.level(100)); assertEquals(3, Xp.level(300)); assertEquals(9, Xp.level(4499))
-        val d0 = LocalDate.of(2027, 1, 1)
+        val d0 = LocalDate(2027, 1, 1)
         val recs = listOf(DayResult.COMPLETE, DayResult.PAUSED, DayResult.REST, DayResult.MISSED, DayResult.COMPLETE, DayResult.COMPLETE)
             .mapIndexed { i, r -> DayRecord(d0.plusDays(i.toLong()), i, r, 0, 0) }
         assertEquals(2, Streaks.current(recs, null)); assertEquals(2, Streaks.longest(recs, null))

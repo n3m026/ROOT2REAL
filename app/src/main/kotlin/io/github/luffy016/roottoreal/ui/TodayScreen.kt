@@ -1,5 +1,6 @@
 package io.github.luffy016.roottoreal.ui
 
+import io.github.luffy016.rtr.minusDays
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -89,7 +90,8 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 
 @Composable
 fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionItem, TaskState) -> Unit, onCheck: (MissionItem, String) -> Unit, onFocus: () -> Unit,
@@ -144,7 +146,7 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     val ordered = listOfNotNull(next) + m.items.filter { it !== next }
     val pause by androidx.compose.runtime.produceState<io.github.luffy016.roottoreal.data.PauseEntity?>(null, ui) { value = repo.activePause(ui.active, ui.active.today()) }
     var camp by rememberSaveable { mutableStateOf(false) }
-    val now = io.github.luffy016.roottoreal.data.SimClock.now().atZone(ui.active.zone)
+    val now = io.github.luffy016.roottoreal.data.SimClock.now().toLocalDateTime(ui.active.zone)
     val beat = companionBeat(m.status !is DayStatus.NotStarted, m.status is DayStatus.Maintenance, m.dayType, attempt, done, counted.size, cleared,
         days.any { it.logicalDate == m.date.minusDays(1).toString() && it.result == "MISSED" }, now.hour,
         paused = m.status is DayStatus.Paused,
@@ -196,8 +198,8 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SwigoPortrait(R.drawable.swigo_sleepy, 56.dp, float = false)
                             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                Text(if (resting) "Resting at camp" else "Camp starts ${friendlyDate(java.time.LocalDate.parse(p.startDate))}", style = MaterialTheme.typography.titleMedium)
-                                Text("Until ${friendlyDate(java.time.LocalDate.parse(p.endDate))}. Later floors move back; your streak is safe.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Text(if (resting) "Resting at camp" else "Camp starts ${friendlyDate(LocalDate.parse(p.startDate))}", style = MaterialTheme.typography.titleMedium)
+                                Text("Until ${friendlyDate(LocalDate.parse(p.endDate))}. Later floors move back; your streak is safe.", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                         }
                         TextButton(onClick = onBreakCamp) { Text(if (resting) "Break camp, back to the dungeon" else "Cancel camp") }

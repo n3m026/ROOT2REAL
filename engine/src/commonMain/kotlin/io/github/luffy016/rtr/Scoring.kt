@@ -1,6 +1,6 @@
 package io.github.luffy016.rtr
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt

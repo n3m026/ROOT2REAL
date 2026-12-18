@@ -33,10 +33,16 @@ import io.github.luffy016.rtr.Xp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import io.github.luffy016.rtr.daysBetween
+import io.github.luffy016.rtr.minusDays
+import io.github.luffy016.rtr.plusDays
+import io.github.luffy016.rtr.today
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /** A recall card: a question asked forwards, or backwards when [reverse]. */
 data class Card(val key: String, val question: Question, val reverse: Boolean) {
@@ -64,7 +70,7 @@ data class UpdatePlan(val diff: RoadmapDiff, val changedCompleted: List<String>)
 /** The app's clock. Preview builds run it ahead (and pin it while seeding); real builds use the device time. */
 object SimClock {
     @Volatile var pinned: Instant? = null
-    fun now(): Instant = pinned ?: Instant.now().plus(java.time.Duration.ofDays(io.github.luffy016.roottoreal.BuildConfig.PREVIEW_DAYS.toLong()))
+    fun now(): Instant = pinned ?: (Clock.System.now() + io.github.luffy016.roottoreal.BuildConfig.PREVIEW_DAYS.days)
 }
 
 /** Closed days as streak records, plus today once a quest is done today (the streak grows on the first tick). */
@@ -73,7 +79,7 @@ fun Active.streakRecords(days: List<DayRecordEntity>, doneToday: Boolean): List<
 
 class Active(val enrollment: EnrollmentEntity, val roadmap: RtrFile, val schedule: Schedule, val plan: Plan) {
     val settings: Settings get() = roadmap.settings ?: Settings()
-    val zone: ZoneId get() = ZoneId.of(enrollment.zoneId)
+    val zone: TimeZone get() = TimeZone.of(enrollment.zoneId)
     fun today(now: Instant = SimClock.now()): LocalDate = Schedule.logicalDate(now, zone, plan.dayStartsAt)
 }
 
@@ -110,7 +116,7 @@ class Repo(private val ctx: Context, private val db: RtrDb) {
         db.withTransaction {
             dao.archiveActive()
             dao.insertEnrollment(EnrollmentEntity(versionId = versionId, startDate = startDate.toString(), joinDay = joinDay,
-                zoneId = ZoneId.systemDefault().id, dayStartMin = dayStart.hour * 60 + dayStart.minute, status = "active",
+                zoneId = TimeZone.currentSystemDefault().id, dayStartMin = dayStart.hour * 60 + dayStart.minute, status = "active",
                 lastClosedDate = null, createdAt = System.currentTimeMillis()))
         }
     }
@@ -122,7 +128,7 @@ class Repo(private val ctx: Context, private val db: RtrDb) {
         val r = roadmap(e.versionId)
         val repeats = dao.repeats(e.id).map { Repeat(LocalDate.parse(it.startDate), it.gateDay, it.length, it.attempt) }
         val pauses = dao.pauses(e.id).map { LocalDate.parse(it.startDate)..LocalDate.parse(it.endDate) }
-        val plan = Plan(LocalDate.parse(e.startDate), e.joinDay, pauses = pauses, dayStartsAt = LocalTime.of(e.dayStartMin / 60, e.dayStartMin % 60), repeats = repeats)
+        val plan = Plan(LocalDate.parse(e.startDate), e.joinDay, pauses = pauses, dayStartsAt = LocalTime(e.dayStartMin / 60, e.dayStartMin % 60), repeats = repeats)
         return Active(e, r, Schedule(r), plan)
     }
 
@@ -362,7 +368,7 @@ class Repo(private val ctx: Context, private val db: RtrDb) {
 
     // ---- BLOCK//IT ----
 
-    suspend fun logicalToday(): LocalDate = active()?.today() ?: LocalDate.now()
+    suspend fun logicalToday(): LocalDate = active()?.today() ?: today()
 
     suspend fun startFocus(f: FocusSessionEntity): Long = dao.insertFocus(f)
 

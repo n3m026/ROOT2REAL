@@ -1,5 +1,7 @@
 package io.github.luffy016.roottoreal.ui
 
+import io.github.luffy016.rtr.plusDays
+import io.github.luffy016.rtr.minusDays
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +57,7 @@ import io.github.luffy016.rtr.Occurrences
 import io.github.luffy016.rtr.SrScheduler
 import io.github.luffy016.rtr.Streaks
 import io.github.luffy016.rtr.Xp
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 @Composable
 private fun Stat(label: String, value: String, note: String? = null) {
@@ -307,7 +309,7 @@ private fun ExpeditionChronicle(ui: TodayUi, days: List<io.github.luffy016.roott
     val bestDay = chronicle(xp).maxByOrNull { it.third }
     val bestTraining = attempts.filter { it.scheduling }.groupBy { it.logicalDate }.filterValues { it.size >= 10 }
         .mapValues { (_, a) -> a.count { it.correct } * 100 / a.size }.maxByOrNull { it.value }
-    val bestWeek = days.filter { it.result == "COMPLETE" }.groupBy { LocalDate.parse(it.logicalDate).with(java.time.DayOfWeek.MONDAY) }.maxByOrNull { it.value.size }
+    val bestWeek = days.filter { it.result == "COMPLETE" }.groupBy { LocalDate.parse(it.logicalDate).let { d -> d.minusDays(d.dayOfWeek.ordinal) } }.maxByOrNull { it.value.size }
     val castles = castles(ui.active, currentDay(ui), days)
     Stat("Longest streak", "${grouped(Streaks.longest(recs, ui.active.settings.streak.freezes))} days")
     bestDay?.let { Stat("Most productive day", "+${grouped(it.third)} XP", friendlyDate(LocalDate.parse(it.first))) }

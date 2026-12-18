@@ -1,7 +1,8 @@
 package io.github.luffy016.rtr
 
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /**
  * Forgiving import. AI tools (free ones especially) forget ids, misspell references, put a task before the one it
@@ -40,7 +41,7 @@ object Repair {
         val title = meta0.title.ifBlank { "My roadmap" }
         val meta = meta0.copy(
             id = meta0.id.ifBlank { "rtr." + slug(title) }, title = title, durationDays = n,
-            version = meta0.version.ifBlank { "1.0.0" }, createdAt = meta0.createdAt.ifBlank { LocalDate.now().toString() },
+            version = meta0.version.ifBlank { "1.0.0" }, createdAt = meta0.createdAt.ifBlank { today().toString() },
         )
         if (meta0.id.isBlank()) w("no roadmap id; using \"${meta.id}\". Keep this id when you update the roadmap.")
         val recitePerDay = input.settings?.quiz?.dailyRecite?.questionsPerDay ?: 20
@@ -57,7 +58,7 @@ object Repair {
             while (id in used) id = "${base.take(58)}-${i++}"
             if (id != base) w("$what id \"$base\" was used twice; one is now \"$id\".")
             used += id
-            if (raw.isNotBlank()) renamed.putIfAbsent(raw, id)
+            if (raw.isNotBlank() && raw !in renamed) renamed[raw] = id
             return id
         }
 
@@ -97,7 +98,7 @@ object Repair {
 
         var days = days0.map { d ->
             d.copy(tasks = d.tasks.mapIndexed { i, t ->
-                val id = uniqueId(t.id, "d%03d-%d".format(d.day, i + 1), used, "Day ${d.day} task")
+                val id = uniqueId(t.id, "d${d.day.toString().padStart(3, '0')}-${i + 1}", used, "Day ${d.day} task")
                 fixTask(t, id, "Day ${d.day}, task \"${t.title.ifBlank { id }}\"", routine = false)
             })
         }
@@ -200,7 +201,7 @@ object Repair {
             val p = s.profile
             val start = p.startDate?.takeIf { runCatching { LocalDate.parse(it) }.isSuccess }
             if (p.startDate != null && start == null) w("start date \"${p.startDate}\" isn't YYYY-MM-DD; removed (you choose the start date when importing).")
-            val dayStart = p.dayStartsAt.takeIf { runCatching { java.time.LocalTime.parse(it) }.isSuccess }
+            val dayStart = p.dayStartsAt.takeIf { runCatching { LocalTime.parse(it) }.isSuccess }
                 ?: "04:00".also { w("day start \"${p.dayStartsAt}\" isn't HH:MM; set to 04:00.") }
             s.copy(profile = p.copy(startDate = start, dayStartsAt = dayStart))
         }

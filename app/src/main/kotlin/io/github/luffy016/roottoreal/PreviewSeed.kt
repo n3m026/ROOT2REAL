@@ -9,8 +9,12 @@ import io.github.luffy016.rtr.LoadResult
 import io.github.luffy016.rtr.SourceFile
 import io.github.luffy016.rtr.TaskState
 import java.io.File
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
+import io.github.luffy016.rtr.plusDays
 import kotlin.random.Random
 
 /**
@@ -26,12 +30,12 @@ object PreviewSeed {
         val start = r.settings?.profile?.startDate?.let(LocalDate::parse) ?: return
         repo.activate(repo.store(files, r), start, 1)
         val end = repo.active()!!.today()
-        val zone = ZoneId.systemDefault()
+        val zone = TimeZone.currentSystemDefault()
         val rnd = Random(7)
         var d = start
         try {
             while (d < end) {
-                SimClock.pinned = d.atTime(19, 0).atZone(zone).toInstant()
+                SimClock.pinned = d.atTime(LocalTime(19, 0)).toInstant(zone)
                 repo.catchUp(repo.active()!!)
                 val a = repo.active()!!
                 for (card in repo.reciteQueue(a)) {
@@ -39,7 +43,7 @@ object PreviewSeed {
                     repo.submit(a, card, "preview", if (ok) Grade.GOOD else Grade.AGAIN, ok, 4000)
                 }
                 repo.mission(a).items.filter { !it.done && it.state != TaskState.SKIPPED }.forEach { repo.setState(a, it, TaskState.COMPLETED) }
-                val t = SimClock.now().toEpochMilli(); val t2 = t + 50 * 60_000
+                val t = SimClock.now().toEpochMilliseconds(); val t2 = t + 50 * 60_000
                 val id = repo.startFocus(FocusSessionEntity(mode = "NORMAL", plannedMin = 50, startedAt = t, plannedEndAt = t2, apps = "", logicalDate = d.toString()))
                 repo.endFocus(id, t2, "completed", 50, true)
                 d = d.plusDays(1)

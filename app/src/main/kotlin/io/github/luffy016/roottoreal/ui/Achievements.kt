@@ -1,5 +1,7 @@
 package io.github.luffy016.roottoreal.ui
 
+import io.github.luffy016.rtr.plusDays
+import io.github.luffy016.rtr.minusDays
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -72,7 +74,7 @@ import io.github.luffy016.rtr.DayRecord
 import io.github.luffy016.rtr.DayResult
 import io.github.luffy016.rtr.Streaks
 import io.github.luffy016.rtr.Xp
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.delay
 
 /** Everything achievements are judged on, derived from stored records (nothing extra is saved). */

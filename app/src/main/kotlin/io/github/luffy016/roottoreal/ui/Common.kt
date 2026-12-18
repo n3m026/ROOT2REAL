@@ -1,5 +1,7 @@
 package io.github.luffy016.roottoreal.ui
 
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +34,11 @@ fun duration(minutes: Int): String = when {
 }
 
 /** "Sat, Nov 28" */
-fun friendlyDate(d: java.time.LocalDate): String = d.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.getDefault()))
+private val FRIENDLY = kotlinx.datetime.LocalDate.Format {
+    dayOfWeek(kotlinx.datetime.format.DayOfWeekNames.ENGLISH_ABBREVIATED); chars(", ")
+    monthName(kotlinx.datetime.format.MonthNames.ENGLISH_ABBREVIATED); char(' '); day(kotlinx.datetime.format.Padding.NONE)
+}
+fun friendlyDate(d: kotlinx.datetime.LocalDate): String = d.format(FRIENDLY)
 
 /** Progress as text: "0.6%" for a small start instead of "0%", whole numbers from 10% up, "100%" only when done. */
 fun percentLabel(done: Int, total: Int): String {

@@ -4,8 +4,9 @@ import io.github.luffy016.rtr.DayStatus
 import io.github.luffy016.rtr.Grade
 import io.github.luffy016.rtr.Streaks
 import kotlinx.coroutines.flow.first
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import io.github.luffy016.rtr.daysBetween
+import io.github.luffy016.rtr.minusDays
+import kotlinx.datetime.LocalDate
 
 /** The last seven days at a glance; used by the Sunday notification and the in-app week report. */
 data class WeekReport(
@@ -33,7 +34,7 @@ suspend fun Repo.weekReport(a: Active): WeekReport {
         floorsCleared = days.count { it.result == "COMPLETE" }, floorsTotal = days.count { it.result !in setOf("PAUSED", "BEFORE_ENROLLMENT") },
         xp = xp, answers = attempts.size, rightPct = if (attempts.isEmpty()) null else attempts.count { it.correct } * 100 / attempts.size,
         streak = Streaks.current(records, a.settings.streak.freezes), weak = weak,
-        nextGate = gate, nextGateInDays = gate?.let { ChronoUnit.DAYS.between(today, a.schedule.dateOf(it, a.plan)) },
+        nextGate = gate, nextGateInDays = gate?.let { daysBetween(today, a.schedule.dateOf(it, a.plan)) },
         nextStage = gate?.let { g -> a.roadmap.phases.firstOrNull { g in it.fromDay..it.toDay }?.title },
     )
 }

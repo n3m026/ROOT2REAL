@@ -58,11 +58,11 @@ import io.github.luffy016.rtr.DayStatus
 import androidx.compose.runtime.collectAsState
 import io.github.luffy016.rtr.Severity
 import io.github.luffy016.rtr.Schedule
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
+import io.github.luffy016.rtr.daysBetween
+import io.github.luffy016.rtr.systemZone
+import io.github.luffy016.rtr.today
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 @Composable
 fun RoadmapScreen(vm: AppViewModel, importUi: ImportUi, today: TodayUi?, modifier: Modifier) {
@@ -92,7 +92,7 @@ fun rememberFileActions(vm: AppViewModel): FileActions {
         paste = { vm.paste(clipboardText(ctx), append = false) },
         pasteMore = { vm.paste(clipboardText(ctx), append = true) },
         import = { picker.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
-        backup = { saver.launch("rtr-backup-${LocalDate.now()}.json") },
+        backup = { saver.launch("rtr-backup-${today()}.json") },
         restore = { restorer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
     )
 }
@@ -149,7 +149,7 @@ private fun copy(ctx: Context, text: String) =
 private fun Preview(p: ImportUi.Preview, modifier: Modifier, onCancel: () -> Unit, onActivate: (LocalDate, Int) -> Unit, onUpdate: (Boolean) -> Unit, onPasteMore: (() -> Unit)?) {
     val r = p.roadmap; val meta = r.roadmap!!
     // Same logical date the engine uses (RTR §16.1), so "day N" here matches Today.
-    val today = Schedule.logicalDate(io.github.luffy016.roottoreal.data.SimClock.now(), ZoneId.systemDefault(), LocalTime.parse(r.settings?.profile?.dayStartsAt ?: "04:00"))
+    val today = Schedule.logicalDate(io.github.luffy016.roottoreal.data.SimClock.now(), systemZone(), LocalTime.parse(r.settings?.profile?.dayStartsAt ?: "04:00"))
     val suggested = r.settings?.profile?.startDate?.let(LocalDate::parse)
     val tasks = r.days.sumOf { it.tasks.size }
     LazyColumn(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -188,7 +188,7 @@ private fun Preview(p: ImportUi.Preview, modifier: Modifier, onCancel: () -> Uni
         item {
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             if (suggested != null && suggested < today) {
-                val day = ChronoUnit.DAYS.between(suggested, today).toInt() + 1
+                val day = daysBetween(suggested, today).toInt() + 1
                 Button(onClick = { onActivate(suggested, day.coerceIn(1, meta.durationDays + 1)) }, Modifier.fillMaxWidth()) {
                     Text("Follow the roadmap's dates (today is day $day)")
                 }
@@ -277,7 +277,7 @@ fun ReminderRow() {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("Daily reminder", Modifier.weight(1f))
         TextButton(onClick = {
-            TimePickerDialog(ctx, { _, h, m -> at = LocalTime.of(h, m); Reminders.set(ctx, on, at) }, at.hour, at.minute, true).show()
+            TimePickerDialog(ctx, { _, h, m -> at = java.time.LocalTime.of(h, m); Reminders.set(ctx, on, at) }, at.hour, at.minute, true).show()
         }) { Text(at.toString()) }
         Switch(checked = on, onCheckedChange = { want ->
             if (want && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

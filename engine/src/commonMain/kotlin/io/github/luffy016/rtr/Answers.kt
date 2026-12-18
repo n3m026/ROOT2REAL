@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.text.Normalizer
 
 /** What the learner submitted, per question type. */
 sealed interface Response {
@@ -41,10 +40,10 @@ object Answers {
     private val PUNCT = Regex("""\p{P}+""")
 
     fun normalize(input: String, r: Rules): String {
-        var s = Normalizer.normalize(input, Normalizer.Form.NFC).trim()
+        var s = Unicode.nfc(input).trim()
         if (r.collapseWhitespace) s = s.replace(WS, " ")
         if (!r.caseSensitive) s = s.lowercase().uppercase().lowercase() // round trip approximates Unicode case folding (ß→ss)
-        if (r.ignoreDiacritics) s = Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").let { Normalizer.normalize(it, Normalizer.Form.NFC) }
+        if (r.ignoreDiacritics) s = Unicode.nfc(Unicode.nfd(s).replace(MARKS, ""))
         if (r.ignorePunctuation) s = s.replace(PUNCT, "").trim().replace(WS, " ")
         if (r.ignoreWords.isNotEmpty()) {
             val drop = r.ignoreWords.map { normalize(it, r.copy(ignoreWords = emptyList())) }.toSet()

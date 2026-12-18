@@ -1,8 +1,7 @@
 package io.github.luffy016.rtr
 
-import java.security.MessageDigest
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import kotlinx.datetime.LocalDate
+import okio.ByteString.Companion.encodeUtf8
 import kotlin.math.roundToInt
 
 enum class Grade { AGAIN, HARD, GOOD, EASY }
@@ -41,7 +40,7 @@ class SrScheduler(preset: String = "standard", private val maxInterval: Int = 18
             // Early success is weak evidence; a failure counts as a lapse, at most once per day.
             if (grade != Grade.AGAIN || s.state != SrState.REVIEW || s.lastLapseDate == a.date) return s
         }
-        val t = s.lastReview?.let { ChronoUnit.DAYS.between(it, a.date).toInt() } ?: 0
+        val t = s.lastReview?.let { daysBetween(it, a.date).toInt() } ?: 0
         val e = s.easeMilli / 1000.0
         val next = when (s.state) {
             SrState.NEW, SrState.LEARNING -> when (grade) {
@@ -68,7 +67,7 @@ class SrScheduler(preset: String = "standard", private val maxInterval: Int = 18
 
     /** Deterministic ±5 % spread from SHA-256(cardKey:reps). */
     private fun fuzz(cardKey: String, reps: Int): Double {
-        val b = MessageDigest.getInstance("SHA-256").digest("$cardKey:$reps".toByteArray())
+        val b = "$cardKey:$reps".encodeUtf8().sha256().toByteArray()
         val u = ((b[0].toInt() and 0xFF) shl 8 or (b[1].toInt() and 0xFF)) / 65535.0
         return (u - 0.5) * 0.1
     }
@@ -85,7 +84,7 @@ object MasteryRules {
         val sched = attempts.filter { it.scheduling }
         val recentLapse = sched.takeLast(3).any { it.grade == Grade.AGAIN && !it.overridden }
         val gapBeforeLastGood = good.lastOrNull()?.let { last ->
-            sched.filter { it.date < last.date }.maxOfOrNull { it.date }?.let { ChronoUnit.DAYS.between(it, last.date) } ?: 0
+            sched.filter { it.date < last.date }.maxOfOrNull { it.date }?.let { daysBetween(it, last.date) } ?: 0
         } ?: 0
         val level = when {
             s.state != SrState.REVIEW || goodDates.size < 2 -> Mastery.LEARNING
@@ -95,7 +94,7 @@ object MasteryRules {
             else -> Mastery.LEARNING
         }
         // Needs refresh: retention is uncertain when long overdue.
-        val overdue = s.due?.let { ChronoUnit.DAYS.between(it, today) } ?: 0
+        val overdue = s.due?.let { daysBetween(it, today) } ?: 0
         return if (overdue > maxOf(7, s.intervalDays) && level > Mastery.FAMILIAR) Mastery.FAMILIAR else level
     }
 }
@@ -110,8 +109,8 @@ object ReciteQueue {
         maxNew: Int,
         newAlreadyToday: Int = 0,
     ): List<String> {
-        val due = states.filter { (k, s) -> k in unlocked && s.due != null && !s.due.isAfter(today) }
-            .entries.sortedByDescending { (_, s) -> ChronoUnit.DAYS.between(s.due, today).toDouble() / maxOf(1, s.intervalDays) }
+        val due = states.filter { (k, s) -> k in unlocked && s.due != null && s.due <= today }
+            .entries.sortedByDescending { (_, s) -> daysBetween(s.due!!, today).toDouble() / maxOf(1, s.intervalDays) }
             .map { it.key }
         val suspendNew = due.size >= 2 * perDay // protection against an overdue wall
         val fresh = if (suspendNew) emptyList() else unlocked.filter { it !in states }.take(maxOf(0, maxNew - newAlreadyToday))

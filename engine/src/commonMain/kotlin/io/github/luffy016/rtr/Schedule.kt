@@ -1,11 +1,13 @@
 package io.github.luffy016.rtr
 
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 enum class TaskState { LOCKED, AVAILABLE, IN_PROGRESS, COMPLETED, SKIPPED, CARRIED, BACKLOG, MISSED, BEFORE_ENROLLMENT }
 
@@ -32,7 +34,7 @@ data class Plan(
     val startDate: LocalDate,
     val joinDay: Int = 1,
     val pauses: List<ClosedRange<LocalDate>> = emptyList(),
-    val dayStartsAt: LocalTime = LocalTime.of(4, 0),
+    val dayStartsAt: LocalTime = LocalTime(4, 0),
     val repeats: List<Repeat> = emptyList(),
 )
 
@@ -85,8 +87,8 @@ class Schedule(val roadmap: RtrFile) {
 
     companion object {
         /** RTR §16.1: the local date of (instant − dayStartsAt). */
-        fun logicalDate(at: Instant, zone: ZoneId, dayStartsAt: LocalTime): LocalDate =
-            at.atZone(zone).minusHours(dayStartsAt.hour.toLong()).minusMinutes(dayStartsAt.minute.toLong()).toLocalDate()
+        fun logicalDate(at: Instant, zone: TimeZone, dayStartsAt: LocalTime): LocalDate =
+            (at - dayStartsAt.hour.hours - dayStartsAt.minute.minutes).toLocalDateTime(zone).date
 
         /** Task id of an instance key: id, id@day (routine), with an optional ~rN retry suffix. */
         fun taskKeyOf(instanceKey: String) = instanceKey.substringBefore('@').substringBefore('~')
@@ -98,7 +100,7 @@ class Schedule(val roadmap: RtrFile) {
     /** Calendar date a journey day falls on (first attempt), after pauses and gate repeats that come before it. */
     fun dateOf(day: Int, plan: Plan): LocalDate {
         var d = plan.startDate.plusDays((day - 1).toLong())
-        val shifts = plan.pauses.map { it.start to ChronoUnit.DAYS.between(it.start, it.endInclusive) + 1 } +
+        val shifts = plan.pauses.map { it.start to daysBetween(it.start, it.endInclusive) + 1 } +
             plan.repeats.map { it.start to it.length + 1L }
         shifts.sortedBy { it.first }.forEach { (from, len) -> if (from <= d) d = d.plusDays(len) }
         return d
@@ -108,15 +110,15 @@ class Schedule(val roadmap: RtrFile) {
         if (plan.pauses.any { date in it }) return DayStatus.Paused
         // shortcut: a pause overlapping a gate repeat is not handled; pauses have no UI yet.
         plan.repeats.firstOrNull { date >= it.start && date <= it.end }?.let { r ->
-            val k = ChronoUnit.DAYS.between(r.start, date).toInt()
+            val k = daysBetween(r.start, date).toInt()
             return DayStatus.Journey(if (k < r.length) r.gateDay - r.length + k else r.gateDay, r.attempt)
         }
         val paused = plan.pauses.sumOf { p ->
             val end = minOf(p.endInclusive, date.minusDays(1))
-            if (end < p.start || p.start < plan.startDate) 0L else ChronoUnit.DAYS.between(p.start, end) + 1
+            if (end < p.start || p.start < plan.startDate) 0L else daysBetween(p.start, end) + 1
         }
         val inserted = plan.repeats.filter { it.end < date }.sumOf { it.length + 1L }
-        val day = (ChronoUnit.DAYS.between(plan.startDate, date) - paused - inserted + 1).toInt()
+        val day = (daysBetween(plan.startDate, date) - paused - inserted + 1).toInt()
         return when {
             day < 1 -> DayStatus.NotStarted
             day > n -> DayStatus.Maintenance(day - n)

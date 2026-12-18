@@ -1,5 +1,6 @@
 package io.github.luffy016.roottoreal.ui
 
+import io.github.luffy016.rtr.minusDays
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.collectAsState
@@ -206,7 +207,7 @@ private fun TrainingDone(vm: AppViewModel, ui: io.github.luffy016.roottoreal.Rec
     val e = vm.today.collectAsState().value?.active?.enrollment?.id
     val attempts by (e?.let { vm.repo.attemptsFlow(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(emptyList())
     val usual = remember(attempts.size) {
-        val since = java.time.LocalDate.now().minusDays(30).toString()
+        val since = io.github.luffy016.rtr.today().minusDays(30).toString()
         attempts.filter { it.scheduling && it.logicalDate >= since }.takeIf { it.size >= 20 }?.let { a -> a.count { it.correct } * 100 / a.size }
     }
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

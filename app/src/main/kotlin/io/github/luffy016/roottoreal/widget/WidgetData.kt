@@ -1,5 +1,6 @@
 package io.github.luffy016.roottoreal.widget
 
+import io.github.luffy016.rtr.minusDays
 import android.content.Context
 import io.github.luffy016.roottoreal.RtrApp
 import io.github.luffy016.roottoreal.data.SimClock
@@ -78,7 +79,7 @@ object WidgetLoader {
         val today = a.today()
 
         // ---- automatic mood (owner-approved rules) ----
-        val now = SimClock.now().atZone(a.zone)
+        val now = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(SimClock.now().toEpochMilliseconds()), java.time.ZoneId.of(a.zone.id))
         val h = now.hour
         val lastTaskAt = xpRows.filter { it.logicalDate == today.toString() && it.sourceKey.startsWith("task:") }.maxOfOrNull { it.at }
         val missedYesterday = days.any { it.logicalDate == today.minusDays(1).toString() && it.result == "MISSED" }
@@ -117,7 +118,7 @@ object WidgetLoader {
         }
         val milestoneIn = target?.let { d ->
             val date = a.schedule.dateOf(d, a.plan)
-            when (val k = ChronoUnit.DAYS.between(today, date)) { 0L -> "today"; 1L -> "tomorrow"; else -> "in $k days" }
+            when (val k = io.github.luffy016.rtr.daysBetween(today, date)) { 0L -> "today"; 1L -> "tomorrow"; else -> "in $k days" }
         }
         return WidgetData(
             mood = mood, clip = temp?.let { Clips.reaction(it.clip) } ?: Clips.mood(mood.key), bubble = temp?.text ?: line,

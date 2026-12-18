@@ -9,7 +9,6 @@ kotlin {
     jvm()          // desktop, tests, and the Android app
     iosArm64()     // iPhone
     iosSimulatorArm64()
-    iosX64()
 
     compilerOptions { optIn.add("kotlin.time.ExperimentalTime"); freeCompilerArgs.add("-Xexpect-actual-classes") }
 

@@ -1,0 +1,193 @@
+package io.github.luffy016.roottoreal
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.luffy016.roottoreal.data.Repo
+import io.github.luffy016.roottoreal.ui.ChampionshipScreen
+import io.github.luffy016.roottoreal.ui.GameOverlays
+import io.github.luffy016.roottoreal.ui.Gold
+import io.github.luffy016.roottoreal.ui.JournalScreen
+import io.github.luffy016.roottoreal.ui.ProgressScreen
+import io.github.luffy016.roottoreal.ui.ReciteScreen
+import io.github.luffy016.roottoreal.ui.RoadmapScreen
+import io.github.luffy016.roottoreal.ui.RtrTheme
+import io.github.luffy016.roottoreal.ui.SettingsScreen
+import io.github.luffy016.roottoreal.ui.SwigoTour
+import io.github.luffy016.roottoreal.ui.TodayScreen
+import io.github.luffy016.roottoreal.ui.WeekReportSheet
+import io.github.luffy016.roottoreal.ui.Welcome
+import io.github.luffy016.roottoreal.ui.rememberFileActions
+import io.github.luffy016.rtr.systemZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+
+enum class Tab(val label: String, val icon: ImageVector) {
+    Today("Quests", Icons.Filled.Flag),
+    Recite("Training", Icons.Filled.FitnessCenter),
+    Championship("Hero", Icons.Filled.EmojiEvents),
+    Roadmap("Map", Icons.Filled.Map),
+    Progress("Log", Icons.Filled.AutoStories),
+}
+
+/** The data layer, for screens that read history directly. */
+val LocalRepo = staticCompositionLocalOf<Repo> { error("No Repo provided") }
+
+/** Requests from outside the UI: the widget's buttons, a notification tap. */
+class Launch {
+    /** "Start session" on the widget. */
+    val focus: MutableState<Boolean> = mutableStateOf(false)
+    /** A quest's instance key, from tapping its title on the widget. */
+    val quest: MutableState<String?> = mutableStateOf(null)
+    /** The weekly report notification, or the Log tab. */
+    val report: MutableState<Boolean> = mutableStateOf(false)
+}
+
+/** The whole app, the same on Android, iOS and desktop. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionLocalProvider(LocalRepo provides vm.repo) {
+    RtrTheme {
+        var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+        var focus by rememberSaveable { mutableStateOf(false) }
+        var settings by rememberSaveable { mutableStateOf(false) }
+        var journal by rememberSaveable { mutableStateOf(false) }
+        // SWIGO's tour: -1 = not showing; runs once after the first roadmap, replayable from Settings.
+        val uiPrefs = remember { store("ui") }
+        var tour by rememberSaveable { mutableStateOf(-1) }
+        fun endTour() { tour = -1; uiPrefs.edit().putBoolean("tourDone", true).apply() }
+        LaunchedEffect(launch.focus.value) { if (launch.focus.value) { focus = true; settings = false; launch.focus.value = false } }
+        LaunchedEffect(launch.quest.value) { if (launch.quest.value != null) { tab = Tab.Today; focus = false; settings = false } }
+        val importState by vm.import.collectAsState()
+        val reciteState by vm.recite.collectAsState()
+        // Back steps out of whatever is open, then returns to Today; only Back on Today leaves the app.
+        BackHandler(enabled = importState != ImportUi.Idle || focus || settings || journal || reciteState != null || tab != Tab.Today) {
+            when {
+                importState != ImportUi.Idle -> vm.cancelImport()
+                focus -> { focus = false; vm.refresh() }
+                settings -> settings = false
+                journal -> journal = false
+                reciteState != null -> vm.endRecite()
+                else -> tab = Tab.Today
+            }
+        }
+        val snack = remember { SnackbarHostState() }
+        val message by vm.message.collectAsState()
+        LaunchedEffect(message) { message?.let { snack.showSnackbar(it); vm.clearMessage() } }
+        val pendingRestore by vm.restore.collectAsState()
+        pendingRestore?.let { a ->
+            val date = Instant.fromEpochMilliseconds(a.exportedAt).toLocalDateTime(systemZone()).date
+            // Irreversible for the current data (a safety copy is still taken first), so ask in full.
+            AlertDialog(
+                onDismissRequest = vm::cancelRestore,
+                title = { Text("Replace all data?") },
+                text = { Text("This replaces everything on this device with the backup from $date: ${a.days.size} closed days, ${a.attempts.size} answers, ${a.xp.sumOf { it.amount }} XP. Your current data is copied to a safety backup first.") },
+                confirmButton = { TextButton(onClick = vm::confirmRestore) { Text("Replace") } },
+                dismissButton = { TextButton(onClick = vm::cancelRestore) { Text("Cancel") } },
+            )
+        }
+        Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
+            if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("ROOT//TO//REAL", style = MaterialTheme.typography.titleLarge, color = Gold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
+                IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+            }
+        }, bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach {
+                    NavigationBarItem(
+                        selected = tab == it, onClick = { tab = it },
+                        icon = { Icon(it.icon, contentDescription = null) },
+                        label = { Text(it.label) },
+                    )
+                }
+            }
+        }) { pad ->
+            val today by vm.today.collectAsState()
+            val loaded by vm.loaded.collectAsState()
+            val importUi by vm.import.collectAsState()
+            val recite by vm.recite.collectAsState()
+            val ready by vm.ready.collectAsState()
+            // Day closing catches up whenever the app comes back (RTR §16.5); no background job needed.
+            LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { } }
+            val m = Modifier.padding(pad)
+            if (!loaded) return@Scaffold
+            if (focus) return@Scaffold Env.platform.FocusScreen(m) { focus = false; vm.refresh() }
+            // An import started from Settings shows its check and preview on top of everything.
+            if (importUi != ImportUi.Idle) return@Scaffold RoadmapScreen(vm, importUi, today, m)
+            LaunchedEffect(today != null) { if (today != null && tour < 0 && !uiPrefs.getBoolean("tourDone", false)) tour = 0 }
+            LaunchedEffect(tour >= 0) { if (tour >= 0) { focus = false; settings = false } }
+            if (journal) return@Scaffold JournalScreen(vm.repo, today, m, onSave = vm::saveJournal) { journal = false }
+            if (settings) return@Scaffold SettingsScreen(vm, today, m, onTour = { settings = false; tour = 0 }) { settings = false }
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                    (fadeIn(tween(180)) + slideInHorizontally(tween(240)) { direction * it / 16 }) togetherWith
+                        (fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -direction * it / 16 })
+                },
+                label = "tab transition",
+            ) { visibleTab ->
+                when (visibleTab) {
+                    Tab.Today -> today?.let {
+                        TodayScreen(it, vm.repo, m, vm::setState, vm::toggleCheck, onFocus = { focus = true },
+                            openQuest = launch.quest.value, onQuestOpened = { launch.quest.value = null },
+                            onJournal = vm::saveJournal, onCamp = vm::makeCamp, onBreakCamp = vm::breakCamp)
+                    } ?: Welcome(m, rememberFileActions(vm))
+                    Tab.Recite -> ReciteScreen(vm, recite, today != null, ready, m)
+                    Tab.Championship -> ChampionshipScreen(vm.repo, today, m)
+                    Tab.Roadmap -> RoadmapScreen(vm, importUi, today, m)
+                    Tab.Progress -> ProgressScreen(vm.repo, today, m, onReport = { launch.report.value = true })
+                }
+            }
+            today?.let { GameOverlays(vm.repo, it) }
+            if (launch.report.value) today?.let { WeekReportSheet(vm.repo, it) { launch.report.value = false } }
+            if (tour >= 0) SwigoTour(tour, m, onTab = { tab = it }, onStep = { tour = it }, onDone = ::endTour)
+        }
+    }
+}

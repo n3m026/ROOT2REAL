@@ -88,17 +88,17 @@ object WidgetLoader {
         val paused = m.status is DayStatus.Paused
         val auto = autoMood(focusing, celebrateUntil != null, h, cleared, doneAny, missedYesterday, paused)
         // A fresh world event (castle conquered, floor cleared...) wins over the clock-driven mood until it expires.
-        val event = Swigo.activeEvent(ctx)
-        val override = Swigo.moodOverride(ctx).takeIf { it != "auto" }
+        val event = Swigo.activeEvent()
+        val override = Swigo.moodOverride().takeIf { it != "auto" }
         val mood = Swigo.MOODS[override ?: event?.first ?: auto] ?: Swigo.MOODS.getValue(auto)
         val line = when {
             override == null && event != null -> event.second
-            override == null && paused -> Swigo.format(ctx, Swigo.CAMP, "Boss")
-            else -> Swigo.lineFor(ctx, mood).first
+            override == null && paused -> Swigo.format(Swigo.CAMP, "Boss")
+            else -> Swigo.lineFor(mood).first
         }
-        val temp = Swigo.temp(ctx)
+        val temp = Swigo.temp()
         val from = Xp.xpForLevel(level); val to = Xp.xpForLevel(level + 1)
-        Swigo.remember(ctx, mood.key, level, to - total)
+        Swigo.remember(mood.key, level, to - total)
 
         val status = m.status
         val dayLabel = when (status) {
@@ -139,7 +139,7 @@ object WidgetLoader {
 
     private fun empty(ctx: Context): WidgetData {
         val mood = Swigo.MOODS.getValue("curious")
-        return WidgetData(mood, Clips.mood("idle"), Swigo.format(ctx, Line("Nani?! No roadmap yet. Open the app!", "Huh?! No roadmap yet. Open the app!", "Nani?! Roadmap ga nai! App hiraite!"), "Boss"),
+        return WidgetData(mood, Clips.mood("idle"), Swigo.format(Line("Nani?! No roadmap yet. Open the app!", "Huh?! No roadmap yet. Open the app!", "Nani?! Roadmap ga nai! App hiraite!"), "Boss"),
             "—", 0, "0%", 0, 0, 0, false, false, null, 0, 1, 0, 100, "Add a roadmap in the app", emptyList(), null, null, null)
     }
 }

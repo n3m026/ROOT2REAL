@@ -51,7 +51,7 @@ class TodayWidget : AppWidgetProvider() {
 
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
-            ACTION_TOUCH -> async { react(ctx, Swigo.touch(ctx, intent.getStringExtra(EXTRA_ZONE) ?: "head")) }
+            ACTION_TOUCH -> async { react(ctx, Swigo.touch(intent.getStringExtra(EXTRA_ZONE) ?: "head")) }
             ACTION_TOGGLE -> async { react(ctx, toggle(ctx, intent.getStringExtra(EXTRA_KEY))) }
             else -> super.onReceive(ctx, intent)
         }
@@ -84,7 +84,7 @@ class TodayWidget : AppWidgetProvider() {
 
         private suspend fun render(ctx: Context) {
             val ids = ids(ctx); if (ids.isEmpty()) return
-            Looks.load(ctx)
+            Looks.load()
             val d = WidgetLoader.load(ctx)
             scheduleMoodChange(ctx, d.nextMoodChange)
             val mgr = AppWidgetManager.getInstance(ctx)
@@ -250,22 +250,22 @@ class TodayWidget : AppWidgetProvider() {
             val firstToday = items.none { it.done }
             return when {
                 item == null && items.none { !it.done && it.state != TaskState.SKIPPED } -> {
-                    Swigo.setTemp(ctx, "celebrate", Swigo.ALL_DONE, Swigo.CELEBRATE_MS); Swigo.CELEBRATE_MS
+                    Swigo.setTemp("celebrate", Swigo.ALL_DONE, Swigo.CELEBRATE_MS); Swigo.CELEBRATE_MS
                 }
                 item != null && item.done -> {
                     repo.setState(a, item, TaskState.AVAILABLE)
-                    Swigo.setTemp(ctx, "undo", Swigo.UNDO, 2000); 2000L
+                    Swigo.setTemp("undo", Swigo.UNDO, 2000); 2000L
                 }
                 item == null || !tickable(item, checked[item.instanceKey].orEmpty()) -> {
-                    Swigo.setTemp(ctx, "curious", Swigo.OPEN_APP, 1800); 1800L
+                    Swigo.setTemp("curious", Swigo.OPEN_APP, 1800); 1800L
                 }
                 else -> {
                     repo.setState(a, item, TaskState.COMPLETED)
                     if (firstToday) {
                         val streak = Streaks.current(a.streakRecords(repo.daysFlow(a.enrollment.id).first(), true), a.settings.streak.freezes)
-                        Swigo.setTemp(ctx, "celebrate", Swigo.STREAK, 3200, mapOf("s" to "$streak")); 3200L
+                        Swigo.setTemp("celebrate", Swigo.STREAK, 3200, mapOf("s" to "$streak")); 3200L
                     } else {
-                        Swigo.setTemp(ctx, "celebrate", Swigo.QUEST_DONE, Swigo.CELEBRATE_MS, mapOf("xp" to "+${Xp.forTask(item.task, a.settings.scoring)} XP"))
+                        Swigo.setTemp("celebrate", Swigo.QUEST_DONE, Swigo.CELEBRATE_MS, mapOf("xp" to "+${Xp.forTask(item.task, a.settings.scoring)} XP"))
                         Swigo.CELEBRATE_MS
                     }
                 }

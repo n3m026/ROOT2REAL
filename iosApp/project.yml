@@ -1,0 +1,34 @@
+# Generates iosApp.xcodeproj on a Mac:  brew install xcodegen && cd iosApp && xcodegen
+name: iosApp
+options:
+  bundleIdPrefix: io.github.luffy016
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources: [iosApp]
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: ROOT2REAL
+        CFBundleShortVersionString: "0.9.0"
+        CFBundleVersion: "9"
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true               # backups show in Files > On My iPhone > ROOT2REAL
+        LSSupportsOpeningDocumentsInPlace: true
+        CADisableMinimumFrameDurationOnPhone: true # smooth 120 Hz animations on ProMotion screens
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.luffy016.roottoreal
+        PRODUCT_NAME: ROOT2REAL
+        OTHER_LDFLAGS: [-framework, Shared]
+        FRAMEWORK_SEARCH_PATHS: ["$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

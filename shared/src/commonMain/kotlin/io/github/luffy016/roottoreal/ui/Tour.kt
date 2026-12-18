@@ -1,0 +1,139 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
+package io.github.luffy016.roottoreal.ui
+
+import io.github.luffy016.roottoreal.res.Res
+import io.github.luffy016.roottoreal.res.swigo_angry
+import io.github.luffy016.roottoreal.res.swigo_celebrating
+import io.github.luffy016.roottoreal.res.swigo_curious
+import io.github.luffy016.roottoreal.res.swigo_focused
+import io.github.luffy016.roottoreal.res.swigo_happy
+import io.github.luffy016.roottoreal.res.swigo_idle
+import io.github.luffy016.roottoreal.res.swigo_pat
+import io.github.luffy016.roottoreal.res.swigo_proud
+import io.github.luffy016.roottoreal.res.swigo_shocked
+
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.luffy016.roottoreal.Tab
+import kotlinx.coroutines.delay
+
+/** One stop of SWIGO's tour: the tab she opens, her pose, and what she says. */
+private class Stop(val tab: Tab?, val pose: org.jetbrains.compose.resources.DrawableResource, val text: String, val widgetButton: Boolean = false, val lookPicker: Boolean = false)
+
+// Stops that need a platform feature (app blocking, a widget) only show where it exists.
+private val STOPS get() = listOfNotNull(
+    Stop(Tab.Today, Res.drawable.swigo_happy, "Yatta, you're here! I'm SWIGO, your study ghost. I'll stay with you all the way to the end of your roadmap. Let me show you around!"),
+    Stop(Tab.Today, Res.drawable.swigo_proud, "First, make this place yours. Pick the look that feels calm to you. Tap one to try it; you can change it any time in Settings.", lookPicker = true),
+    Stop(Tab.Today, Res.drawable.swigo_curious, "This is Quests. Every day is one floor of the dungeon. When you've done a quest, tap its circle and you earn XP. Tap the quest itself to see what to do."),
+    Stop(Tab.Today, Res.drawable.swigo_proud, "Do at least one quest a day to keep your streak alive. The flame stays grey until you do. Finish them all and the floor is cleared!"),
+    Stop(Tab.Recite, Res.drawable.swigo_focused, "Training asks quick questions about what you've studied. The ones you miss come back sooner, so a few minutes a day is enough."),
+    Stop(Tab.Championship, Res.drawable.swigo_celebrating, "Hero shows your level and rank. Open the Trophy Hall to collect achievements. More XP, higher rank. Sugoi, right?"),
+    Stop(Tab.Roadmap, Res.drawable.swigo_shocked, "The Map! Each castle is one stage of your journey, guarded by a boss gate. Lose at a gate and we train for a week, then try again."),
+    Stop(Tab.Progress, Res.drawable.swigo_idle, "Log keeps the honest numbers: how much of the plan you've finished and how well you remember it."),
+    Stop(Tab.Today, Res.drawable.swigo_angry, if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Phone distracting you? Tap 'Seal the gates' on Quests to start focus mode. It blocks the apps you pick. I'll be watching!"
+        else "Need to concentrate? Tap 'Seal the gates' on Quests for a focus session. Put everything else away. I'll be watching!"),
+    Stop(null, Res.drawable.swigo_pat, "Put me on your home screen! Pat my head, poke my tail and tick quests right from there. I react to everything you do.", widgetButton = true)
+        .takeIf { io.github.luffy016.roottoreal.Env.platform.hasWidget },
+    Stop(Tab.Today, Res.drawable.swigo_celebrating, "That's the tour! You can replay it any time from Settings. Yoshi, let's go, Boss!"),
+)
+
+
+/**
+ * SWIGO introduces herself and walks through the app, switching tabs as she explains each one.
+ * Shown once after the first roadmap is added; replayable from Settings. Back or Skip ends it.
+ */
+@Composable
+fun SwigoTour(step: Int, modifier: Modifier, onTab: (Tab) -> Unit, onStep: (Int) -> Unit, onDone: () -> Unit) {
+    val stop = STOPS[step]
+    val last = step == STOPS.lastIndex
+    LaunchedEffect(step) { stop.tab?.let(onTab) }
+    BackHandler { if (step > 0) onStep(step - 1) else onDone() }
+    // Typewriter text; a tap on the card shows the rest at once.
+    var shown by remember(step) { mutableIntStateOf(0) }
+    LaunchedEffect(step) { while (shown < stop.text.length) { delay(16); shown++ } }
+
+    Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Background.copy(alpha = 0.92f)))), contentAlignment = Alignment.BottomCenter) {
+        Card(
+            Modifier.fillMaxWidth().padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { shown = stop.text.length },
+            shape = RoundedCornerShape(Radius.Large), border = BorderStroke(1.dp, Gold.copy(alpha = 0.6f)),
+            colors = CardDefaults.cardColors(containerColor = CardRaised),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    AnimatedContent(stop.pose, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pose") { pose ->
+                        SwigoPortrait(pose, 104.dp, description = "SWIGO")
+                    }
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text("SWIGO", style = MaterialTheme.typography.titleSmall, color = Gold)
+                        // The full text, invisible, holds the card's height so it doesn't grow while typing.
+                        Box(Modifier.padding(top = 4.dp)) {
+                            Text(stop.text, style = MaterialTheme.typography.bodyLarge, color = Color.Transparent)
+                            Text(stop.text.take(shown), style = MaterialTheme.typography.bodyLarge, color = Ink,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        }
+                    }
+                }
+                if (stop.lookPicker) Box(Modifier.padding(top = 4.dp)) { LookTiles() }
+                if (stop.widgetButton) OutlinedButton(onClick = { io.github.luffy016.roottoreal.Env.platform.pinWidget() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text("Add SWIGO to my home screen")
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!last) TextButton(onClick = onDone) { Text("Skip tour") }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
+                        STOPS.indices.forEach { i ->
+                            Box(Modifier.padding(2.dp).size(if (i == step) 8.dp else 6.dp).background(if (i == step) Gold else Border, CircleShape))
+                        }
+                    }
+                    Button(onClick = { if (last) onDone() else onStep(step + 1) }) { Text(if (last) "Let's go!" else "Next") }
+                }
+            }
+        }
+    }
+}

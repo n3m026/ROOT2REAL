@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "root-to-real"
-include(":app", ":engine")
+include(":app", ":engine", ":shared", ":desktop")

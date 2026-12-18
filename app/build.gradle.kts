@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.luffy016.roottoreal"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.9.0"
         buildConfigField("int", "PREVIEW_DAYS", "0")
     }
     // Release key lives outside the repo; its path and passwords come from local.properties (git-ignored).

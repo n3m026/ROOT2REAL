@@ -9,7 +9,10 @@ import io.github.luffy016.roottoreal.data.RtrDb
 import io.github.luffy016.rtr.LoadResult
 import io.github.luffy016.rtr.SourceFile
 import io.github.luffy016.rtr.TaskState
-import io.github.luffy016.rtr.today
+import io.github.luffy016.rtr.Schedule
+import io.github.luffy016.rtr.now
+import io.github.luffy016.rtr.systemZone
+import kotlinx.datetime.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
@@ -40,7 +43,9 @@ class DesktopDataTest {
         val files = listOf(SourceFile("blueprint", File("../ROADMAP_BLUEPRINT.md").readText()))
         val roadmap = (repo.validate(files) as LoadResult.Ok).roadmap
 
-        repo.activate(repo.store(files, roadmap), today(), 1)
+        // Start on the logical date (a day begins at 04:00), as the app's "Start at day 1 today" does.
+        val start = Schedule.logicalDate(now(), systemZone(), LocalTime(4, 0))
+        repo.activate(repo.store(files, roadmap), start, 1)
         val a = repo.active()!!
         val item = repo.mission(a).items.first { it.state == TaskState.AVAILABLE && it.task.completion.mode == "manual" }
         repo.setState(a, item, TaskState.COMPLETED)

@@ -4,10 +4,10 @@
 
 **From zero to genuinely skilled.**
 
-An offline Android app that turns any learning roadmap into a daily dungeon run,
+An offline app for Android, iPhone, Windows, macOS and Linux that turns any learning roadmap into a daily dungeon run,
 plus a one-file blueprint that lets any AI build that roadmap for you.
 
-`v0.8.0` · Android 8+ · offline · no accounts · no AI inside the app
+`v0.9.0` · Android · iOS · Windows · macOS · Linux · offline · your data stays on your device · open source
 
 </div>
 
@@ -36,7 +36,10 @@ flowchart LR
 
 ## Quick start
 
-1. **Get the app:** download the APK from [Releases](../../releases) and install it (allow "install unknown apps" once).
+1. **Get the app:**
+   - **Android:** the APK from [Releases](../../releases). Allow "install unknown apps" once.
+   - **Windows, macOS, Linux:** the installer from Releases, or from the latest [build](../../actions) run.
+   - **iPhone/iPad:** build it from source on a Mac (below) until there's a TestFlight build.
 2. **Get the blueprint:** download [ROADMAP_BLUEPRINT.md](ROADMAP_BLUEPRINT.md).
 3. **Make your roadmap:** upload the blueprint to your AI chat and say what you want to achieve. Answer at most two rounds of questions and a 10-item quick check.
 4. **Import:** copy the AI's reply and tap **Paste roadmap from AI chat** in the app. If the AI sent more replies, tap **Paste the next AI reply** for each. (Choosing `.json` files works too.)
@@ -134,26 +137,39 @@ flowchart LR
 
 ## Build from source
 
-Requirements: JDK 21 and the Android SDK (compileSdk 37.2).
-
-```sh
-./gradlew :engine:test :app:testDebugUnitTest   # 43 unit tests, including the blueprint import test
-./gradlew :app:assembleDebug                     # debug APK
-./gradlew :app:assembleRelease                   # signed release (key settings in local.properties)
-```
+One Kotlin codebase builds every app. The engine and the screens are shared; only small platform pieces differ.
 
 ```mermaid
-flowchart LR
-    subgraph engine [":engine (pure Kotlin)"]
-      LD["Loader + Validator"] --> SC["Schedule<br/>days, carry-forward, gates"]
-      SC --> SR["Spaced repetition<br/>+ answer checking"]
+flowchart TB
+    subgraph engine [":engine · pure Kotlin"]
+      LD["Loader + Repair + Validator"] --> SC["Schedule · spaced repetition · scoring"]
     end
-    subgraph app [":app (Android, Compose)"]
-      DB[("Room DB<br/>progress, XP, attempts")] --> UI["Screens<br/>Quests · Training · Hero · Map · Log"]
-      UI --> WG["Widget + notifications"]
+    subgraph shared [":shared · Compose Multiplatform"]
+      DB[("Room database<br/>on the device")] --> UI["App(): every screen, SWIGO, themes"]
+      PF{{"Platform<br/>storage · reminders · backups"}}
     end
-    engine --> app
+    engine --> shared
+    shared --> AND["Android<br/>widget · BLOCK//IT · alarms"]
+    shared --> IOS["iOS<br/>local notifications · Files app"]
+    shared --> DSK["Windows / macOS / Linux<br/>tray reminders"]
 ```
+
+Requirements: JDK 21. Android also needs the Android SDK; iOS also needs a Mac with Xcode.
+
+| Platform | Command |
+|---|---|
+| Tests (all) | `./gradlew :engine:jvmTest :shared:desktopTest :app:testDebugUnitTest` |
+| Android | `./gradlew :app:assembleDebug` (release: `:app:assembleRelease`, key settings in `local.properties`) |
+| Desktop, run | `./gradlew :desktop:run` |
+| Desktop, installer | `./gradlew :desktop:packageDistributionForCurrentOS` (msi/exe on Windows, dmg on macOS, deb on Linux) |
+| iOS (on a Mac) | `brew install xcodegen && cd iosApp && xcodegen && open iosApp.xcodeproj`, then Run |
+
+Every push runs all of this in [GitHub Actions](.github/workflows/build.yml), including an iOS simulator build on macOS.
+
+**Privacy by design:** no platform has network code, accounts or analytics. Data lives in the app's private storage:
+- **Android:** app storage.
+- **iOS:** Application Support, with backups in the Files app.
+- **Desktop:** the user data folder, with backups in Documents/ROOT2REAL.
 
 Design documents are in [docs/](docs/): the product requirements, architecture, database, engine flows, spaced repetition, scoring, BLOCK//IT, notifications and widget, threat model and testing.
 

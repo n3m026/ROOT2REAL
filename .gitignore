@@ -17,3 +17,8 @@ iosApp/*.xcodeproj/
 iosApp/build/
 xcuserdata/
 .DS_Store
+
+# personal admissions workbooks (contain names, grades, notes) never go in the public repo
+/*.xlsx
+/*.xls
+/*.csv

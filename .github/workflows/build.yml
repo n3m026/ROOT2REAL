@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Engine, shared and Android unit tests
         run: ./gradlew :engine:jvmTest :shared:desktopTest :app:testDebugUnitTest
@@ -26,11 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:assembleDebug
       - uses: actions/upload-artifact@v4
-        with: { name: android-debug-apk, path: app/build/outputs/apk/debug/*.apk }
+        with:
+          name: android-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
 
   desktop:
     needs: test
@@ -41,12 +47,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Installer for this OS (msi/exe, dmg or deb)
         run: ./gradlew :desktop:packageDistributionForCurrentOS
       - uses: actions/upload-artifact@v4
-        with: { name: desktop-${{ matrix.os }}, path: desktop/build/compose/binaries/main/*/* }
+        with:
+          name: desktop-${{ matrix.os }}
+          path: desktop/build/compose/binaries/main/*/*
 
   ios:
     needs: test
@@ -54,7 +64,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Shared Kotlin framework for the simulator
         run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64

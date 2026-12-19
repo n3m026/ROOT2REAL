@@ -81,6 +81,19 @@ It adapts to the goal type:
 
 ---
 
+## Admissions tracker
+
+The graduation-cap icon opens a tracker for university applications, starting with Germany. It works for any non-EU applicant: country steps such as APS are rows in your sheet, not rules built into the app.
+
+- **Import:** import your shortlist workbook ([template and format](spec/admissions/TRACKER-SPEC.md)).
+- **Documents:** a shared vault, where updating a document updates every university that uses it. Expiry warnings check documents against the semester start (the passport needs 12 more months).
+- **Universities:** a checklist per university, readiness %, and a status pipeline including fixes and interviews.
+- **Calendar:** VPD order dates, portal openings, targets and hard deadlines. Reminders follow your cadence (14, 7, 3 and 1 days before) until you mark the application submitted. Export to `.ics` for any calendar app.
+- **Quests:** the next application step stays on the Quests screen every day.
+- **Excel:** re-importing an edited workbook keeps the statuses you changed in the app, and export writes the same format back.
+
+All of it runs on the device. Your workbook never leaves it.
+
 ## The app: one day in the dungeon
 
 ```mermaid
@@ -158,7 +171,7 @@ Requirements: JDK 21. Android also needs the Android SDK; iOS also needs a Mac w
 
 | Platform | Command |
 |---|---|
-| Tests (all) | `./gradlew :engine:jvmTest :shared:desktopTest :app:testDebugUnitTest` |
+| Tests (all) | `./gradlew :engine:jvmTest :admissions:jvmTest :shared:desktopTest :app:testDebugUnitTest` |
 | Android | `./gradlew :app:assembleDebug` (release: `:app:assembleRelease`, key settings in `local.properties`) |
 | Desktop, run | `./gradlew :desktop:run` |
 | Desktop, installer | `./gradlew :desktop:packageDistributionForCurrentOS` (msi/exe on Windows, dmg on macOS, deb on Linux) |

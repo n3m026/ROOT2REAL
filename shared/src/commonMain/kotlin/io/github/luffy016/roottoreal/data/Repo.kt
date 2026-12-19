@@ -72,6 +72,8 @@ data class UpdatePlan(val diff: RoadmapDiff, val changedCompleted: List<String>)
     val focus: List<FocusSessionEntity> = emptyList(), val blocks: List<BlockEventEntity> = emptyList(),
     val repeats: List<RepeatEntity> = emptyList(),
     val journal: List<JournalEntity> = emptyList(), val pauses: List<PauseEntity> = emptyList(),
+    /** The admissions tracker (JSON), when there is one. Left out otherwise, so older app versions can still read the file. */
+    val tracker: String? = null,
 )
 
 /** The app's clock. Preview builds run it ahead (and pin it while seeding); real builds use the device time. */
@@ -348,7 +350,7 @@ class Repo(private val db: RtrDb) {
     suspend fun exportArchive(): String = withContext(Dispatchers.IO) {
         val versions = dao.allVersions().map { v -> VersionDump(v, readDir(v.dir).map { it.second }) }
         archiveJson.encodeToString(Archive.serializer(), Archive("rtr-progress/1", nowMs(), versions, dao.allEnrollments(),
-            dao.allProgress(), dao.allEvents(), dao.allDays(), dao.allAttempts(), dao.allOverrides(), dao.allXp(), dao.allFocus(), dao.allBlocks(), dao.allRepeats(), dao.allJournal(), dao.allPauses()))
+            dao.allProgress(), dao.allEvents(), dao.allDays(), dao.allAttempts(), dao.allOverrides(), dao.allXp(), dao.allFocus(), dao.allBlocks(), dao.allRepeats(), dao.allJournal(), dao.allPauses(), io.github.luffy016.roottoreal.apply.TrackerStore.export()))
     }
 
     /** Parses and checks an untrusted archive without changing anything. Throws with a readable message. */
@@ -379,6 +381,8 @@ class Repo(private val db: RtrDb) {
             dao.putFocus(a.focus); dao.putBlocks(a.blocks); dao.putRepeats(a.repeats); dao.putJournal(a.journal); dao.putPauses(a.pauses)
         }
         cache.clear()
+        // Older backups have no tracker: keep the current one rather than wiping it.
+        a.tracker?.let { io.github.luffy016.roottoreal.apply.TrackerStore.restore(it) }
     }
 
     // ---- BLOCK//IT ----

@@ -20,7 +20,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Engine, shared and Android unit tests
-        run: ./gradlew :engine:jvmTest :shared:desktopTest :app:testDebugUnitTest
+        run: ./gradlew :engine:jvmTest :admissions:jvmTest :shared:desktopTest :app:testDebugUnitTest
 
   android:
     needs: test

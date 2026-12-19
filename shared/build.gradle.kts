@@ -30,6 +30,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":engine"))
+            api(project(":admissions"))
             api(libs.cmp.runtime)
             api(libs.cmp.foundation)
             api(libs.cmp.ui)

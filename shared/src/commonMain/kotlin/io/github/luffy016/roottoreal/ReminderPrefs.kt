@@ -12,6 +12,8 @@ object ReminderPrefs {
     fun streakGuard() = p().getBoolean("streakGuard", true)
     fun weekly() = p().getBoolean("weekly", true)
     fun autoBackup() = p().getBoolean("autoBackup", true)
+    /** Daily 09:00 digest from the admissions tracker. */
+    fun applyReminders() = p().getBoolean("apply", true)
     fun lastBackup(): String? = p().getString("lastBackup", null)
     fun dayStart() = p().getInt("dayStart", 4 * 60)
 

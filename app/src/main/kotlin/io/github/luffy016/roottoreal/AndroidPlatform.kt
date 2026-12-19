@@ -32,6 +32,10 @@ class AndroidPlatform(private val ctx: Context) : Platform {
     }
 
     override fun scheduleReminders() = Reminders.schedule(ctx)
+    override fun share(text: String) {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+        ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
     override fun requestNotificationPermission() {
         val a = activity?.get() ?: return
         if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

@@ -44,6 +44,7 @@ object Reminders {
     const val CHANNEL = "mission"
     const val CHANNEL_STREAK = "streak"
     const val CHANNEL_REPORT = "report"
+    const val CHANNEL_APPLY = "apply"
     private const val PREFS = "reminders"
     private val EVENING = LocalTime.of(20, 30)
     private val WEEKLY = LocalTime.of(19, 0)
@@ -67,6 +68,7 @@ object Reminders {
             NotificationChannel(CHANNEL, "Daily mission", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHANNEL_STREAK, "Streak guard and boss gates", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(CHANNEL_REPORT, "Weekly report", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_APPLY, "Application deadlines", NotificationManager.IMPORTANCE_HIGH),
         ))
     }
 
@@ -90,7 +92,7 @@ object Reminders {
     /** Arms every alarm from local time, so DST and travel are handled. */
     fun schedule(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        listOf("mission", "dayStart", "evening", "weekly").forEach { am.cancel(intent(ctx, it)) }
+        listOf("mission", "dayStart", "evening", "weekly", "apply").forEach { am.cancel(intent(ctx, it)) }
         // shortcut: inexact 10-minute windows, no exact-alarm permission; add the "on-time reminders" opt-in later (09 §2.1).
         val w = 10 * 60_000L
         if (enabled(ctx)) am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(time(ctx)), w, intent(ctx, "mission"))
@@ -98,6 +100,17 @@ object Reminders {
         am.setWindow(AlarmManager.RTC, nextAt(LocalTime.of(ds / 60, ds % 60)), w, intent(ctx, "dayStart"))
         if (streakGuard(ctx)) am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(EVENING), w, intent(ctx, "evening"))
         if (weekly(ctx) || autoBackup(ctx)) am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(WEEKLY, DayOfWeek.SUNDAY), w, intent(ctx, "weekly"))
+        if (ReminderPrefs.applyReminders() && io.github.luffy016.roottoreal.apply.TrackerStore.load() != null)
+            am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(LocalTime.of(9, 0)), w, intent(ctx, "apply"))
+    }
+
+    /** 09:00: the admissions tracker's reminders for today, as one notification, at most once a day. */
+    private fun applyRun(ctx: Context, force: Boolean = false) {
+        val today = io.github.luffy016.rtr.today()
+        val (title, body) = io.github.luffy016.roottoreal.apply.applyDigest(today)
+            ?: if (force) (1..60).firstNotNullOfOrNull { io.github.luffy016.roottoreal.apply.applyDigest(today.plusDays(it)) } ?: return else return
+        if (!force && !once(ctx, "applyPosted", today.toString())) return
+        post(ctx, 5, CHANNEL_APPLY, R.drawable.swigo_focused, title, body, open(ctx, "apply"))
     }
 
     private fun open(ctx: Context, extra: String? = null) = PendingIntent.getActivity(ctx, extra?.hashCode() ?: 0,
@@ -169,6 +182,7 @@ object Reminders {
         val streak = Streaks.current(a.streakRecords(repo.daysFlow(a.enrollment.id).first(), m.items.any { it.done }), a.settings.streak.freezes)
         postGuard(ctx, maxOf(streak, 1), m.items.firstOrNull { !it.done }?.task?.title)
         postReport(ctx, repo.weekReport(a))
+        applyRun(ctx, force = true) // the next application reminders, if there's a tracker
         return true
     }
 
@@ -243,6 +257,7 @@ object Reminders {
         "mission" -> postIfDue(ctx)
         "evening" -> evening(ctx)
         "weekly" -> weeklyRun(ctx)
+        "apply" -> applyRun(ctx)
         else -> Unit
     }
 

@@ -53,6 +53,9 @@ class DesktopPlatform : Platform {
     override suspend fun previewNotifications(): Boolean =
         Tray.show("Ohayo! Today's floor is open", "This is how SWIGO reminds you while ROOT//TO//REAL is running.")
 
+    /** No share sheet on desktop: the text goes to the clipboard, ready to paste into any app. */
+    override fun share(text: String) = java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null)
+
     @Composable override fun FocusScreen(modifier: Modifier, onClose: () -> Unit) = PlainFocusScreen(modifier, onClose)
 }
 
@@ -82,6 +85,9 @@ object DesktopReminders {
     }
 
     private suspend fun check(repo: Repo) {
+        val now0 = java.time.LocalTime.now(); val p0 = store("reminders"); val day0 = today().toString()
+        if (ReminderPrefs.applyReminders() && now0.hour >= 9 && p0.getString("applyPosted", null) != day0)
+            io.github.luffy016.roottoreal.apply.applyDigest(today())?.let { (title, body) -> p0.edit().putString("applyPosted", day0).apply(); Tray.show(title, body) }
         val a = repo.active() ?: return
         val now = java.time.LocalTime.now(); val minutes = now.hour * 60 + now.minute
         val day = a.today().toString()

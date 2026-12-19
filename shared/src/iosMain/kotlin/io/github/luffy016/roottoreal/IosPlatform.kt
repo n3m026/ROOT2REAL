@@ -10,6 +10,7 @@ import io.github.luffy016.roottoreal.data.Repo
 import io.github.luffy016.roottoreal.data.RtrDb
 import io.github.luffy016.roottoreal.ui.Looks
 import io.github.luffy016.roottoreal.ui.PlainFocusScreen
+import io.github.luffy016.rtr.plusDays
 import io.github.luffy016.rtr.today
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,22 @@ class IosPlatform : Platform {
         c.removePendingNotificationRequestsWithIdentifiers(listOf("mission", "guard"))
         if (ReminderPrefs.enabled()) c.addNotificationRequest(daily("mission", ReminderPrefs.minutes(), "Ohayo! Today's floor is open", "Your quests are waiting, Boss."), null)
         if (ReminderPrefs.streakGuard()) c.addNotificationRequest(daily("guard", 20 * 60 + 30, "Keep your streak alive", "One quest is all it takes today."), null)
+        // Application reminders are dated, so each of the next 60 days gets its own 09:00 notification (iOS allows 64 pending).
+        val today = today()
+        c.removePendingNotificationRequestsWithIdentifiers((0..60).map { "apply-${today.plusDays(it)}" })
+        if (ReminderPrefs.applyReminders()) (0..60).forEach { i ->
+            val day = today.plusDays(i)
+            io.github.luffy016.roottoreal.apply.applyDigest(day)?.let { (title, body) ->
+                val content = UNMutableNotificationContent().apply { setTitle(title); setBody(body); setSound(UNNotificationSound.defaultSound) }
+                val at = NSDateComponents().apply { year = day.year.toLong(); month = day.month.ordinal.toLong() + 1; this.day = day.day.toLong(); hour = 9; minute = 0 }
+                c.addNotificationRequest(UNNotificationRequest.requestWithIdentifier("apply-$day", content, UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(at, repeats = false)), null)
+            }
+        }
+    }
+
+    override fun share(text: String) {
+        val vc = platform.UIKit.UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+        vc.presentViewController(platform.UIKit.UIActivityViewController(listOf(text), null), animated = true, completion = null)
     }
 
     private fun daily(id: String, minutes: Int, title: String, body: String): UNNotificationRequest {

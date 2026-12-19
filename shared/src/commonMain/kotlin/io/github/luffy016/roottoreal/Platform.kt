@@ -32,6 +32,8 @@ interface Platform {
     val backupPlace: String
     /** Re-arm reminders after their settings or the day start changed. */
     fun scheduleReminders() {}
+    /** The system share sheet (WhatsApp, email, …) with [text] ready to send; the user sends it, the app never does. */
+    fun share(text: String) {}
     /** Ask the OS for permission to show notifications, if it needs asking. */
     fun requestNotificationPermission() {}
     /** Shows one of each SWIGO notification now; false if notifications are off or unsupported. */

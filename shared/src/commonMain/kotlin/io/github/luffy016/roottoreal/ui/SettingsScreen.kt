@@ -46,6 +46,8 @@ fun SettingsScreen(vm: AppViewModel, today: TodayUi?, modifier: Modifier, onTour
             io.github.luffy016.roottoreal.ReminderPrefs.setFlag("streakGuard", it) }
         NotifyToggle("Weekly report", "Sunday evening: your week in numbers.", io.github.luffy016.roottoreal.ReminderPrefs.weekly()) {
             io.github.luffy016.roottoreal.ReminderPrefs.setFlag("weekly", it) }
+        NotifyToggle("Application deadlines", "9:00 am: VPD, portal and deadline reminders from your university tracker, until each one is submitted.",
+            io.github.luffy016.roottoreal.ReminderPrefs.applyReminders()) { io.github.luffy016.roottoreal.ReminderPrefs.setFlag("apply", it) }
         if (today != null) OutlinedButton(onClick = vm::previewNotifications, Modifier.fillMaxWidth()) { Text("Preview notifications") }
         HorizontalDivider()
         if (Env.platform.hasWidget) {

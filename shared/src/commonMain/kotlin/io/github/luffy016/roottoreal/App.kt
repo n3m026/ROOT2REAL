@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -84,6 +85,8 @@ class Launch {
     val focus: MutableState<Boolean> = mutableStateOf(false)
     /** A quest's instance key, from tapping its title on the widget. */
     val quest: MutableState<String?> = mutableStateOf(null)
+    /** An application-reminder notification. */
+    val apply: MutableState<Boolean> = mutableStateOf(false)
     /** The weekly report notification, or the Log tab. */
     val report: MutableState<Boolean> = mutableStateOf(false)
 }
@@ -97,16 +100,18 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         var focus by rememberSaveable { mutableStateOf(false) }
         var settings by rememberSaveable { mutableStateOf(false) }
         var journal by rememberSaveable { mutableStateOf(false) }
+        var apply by rememberSaveable { mutableStateOf(false) }
         // SWIGO's tour: -1 = not showing; runs once after the first roadmap, replayable from Settings.
         val uiPrefs = remember { store("ui") }
         var tour by rememberSaveable { mutableStateOf(-1) }
         fun endTour() { tour = -1; uiPrefs.edit().putBoolean("tourDone", true).apply() }
         LaunchedEffect(launch.focus.value) { if (launch.focus.value) { focus = true; settings = false; launch.focus.value = false } }
+        LaunchedEffect(launch.apply.value) { if (launch.apply.value) { apply = true; launch.apply.value = false } }
         LaunchedEffect(launch.quest.value) { if (launch.quest.value != null) { tab = Tab.Today; focus = false; settings = false } }
         val importState by vm.import.collectAsState()
         val reciteState by vm.recite.collectAsState()
         // Back steps out of whatever is open, then returns to Today; only Back on Today leaves the app.
-        BackHandler(enabled = importState != ImportUi.Idle || focus || settings || journal || reciteState != null || tab != Tab.Today) {
+        BackHandler(enabled = !apply && (importState != ImportUi.Idle || focus || settings || journal || reciteState != null || tab != Tab.Today)) {
             when {
                 importState != ImportUi.Idle -> vm.cancelImport()
                 focus -> { focus = false; vm.refresh() }
@@ -132,8 +137,9 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             )
         }
         Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
-            if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!focus && !settings && !journal && !apply) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("ROOT//TO//REAL", style = MaterialTheme.typography.titleLarge, color = Gold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
                 IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
                 IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             }
@@ -162,6 +168,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             if (importUi != ImportUi.Idle) return@Scaffold RoadmapScreen(vm, importUi, today, m)
             LaunchedEffect(today != null) { if (today != null && tour < 0 && !uiPrefs.getBoolean("tourDone", false)) tour = 0 }
             LaunchedEffect(tour >= 0) { if (tour >= 0) { focus = false; settings = false } }
+            if (apply) return@Scaffold io.github.luffy016.roottoreal.apply.ApplyScreen(m) { apply = false }
             if (journal) return@Scaffold JournalScreen(vm.repo, today, m, onSave = vm::saveJournal) { journal = false }
             if (settings) return@Scaffold SettingsScreen(vm, today, m, onTour = { settings = false; tour = 0 }) { settings = false }
             AnimatedContent(
@@ -177,7 +184,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                     Tab.Today -> today?.let {
                         TodayScreen(it, vm.repo, m, vm::setState, vm::toggleCheck, onFocus = { focus = true },
                             openQuest = launch.quest.value, onQuestOpened = { launch.quest.value = null },
-                            onJournal = vm::saveJournal, onCamp = vm::makeCamp, onBreakCamp = vm::breakCamp)
+                            onJournal = vm::saveJournal, onCamp = vm::makeCamp, onBreakCamp = vm::breakCamp, onApply = { apply = true })
                     } ?: Welcome(m, rememberFileActions(vm))
                     Tab.Recite -> ReciteScreen(vm, recite, today != null, ready, m)
                     Tab.Championship -> ChampionshipScreen(vm.repo, today, m)

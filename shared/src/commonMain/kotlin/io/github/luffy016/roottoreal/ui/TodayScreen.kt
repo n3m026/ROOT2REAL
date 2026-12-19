@@ -97,7 +97,7 @@ import kotlinx.datetime.toLocalDateTime
 @Composable
 fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionItem, TaskState) -> Unit, onCheck: (MissionItem, String) -> Unit, onFocus: () -> Unit,
     openQuest: String? = null, onQuestOpened: () -> Unit = {},
-    onJournal: (String, Int) -> Unit = { _, _ -> }, onCamp: (Boolean, Int) -> Unit = { _, _ -> }, onBreakCamp: () -> Unit = {}) {
+    onJournal: (String, Int) -> Unit = { _, _ -> }, onCamp: (Boolean, Int) -> Unit = { _, _ -> }, onBreakCamp: () -> Unit = {}, onApply: () -> Unit = {}) {
     val m = ui.mission
     val total = ui.active.roadmap.roadmap!!.durationDays
     // null until loaded: no "LV 1, 0 XP" flash while the records arrive.
@@ -211,10 +211,13 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                         Icon(Icons.Filled.Shield, contentDescription = null, tint = Gold, modifier = Modifier.size(28.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("Seal the gates", style = MaterialTheme.typography.titleMedium)
-                            Text("Focus mode: block distracting apps while you study", style = MaterialTheme.typography.bodySmall, color = Muted)
+                            Text(if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Focus mode: block distracting apps while you study" else "Focus mode: a timed study block",
+                                style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
                     }
                 }
+                // Applications: the next deadline stays in sight every day (only when a tracker is imported).
+                io.github.luffy016.roottoreal.apply.NextApplicationTile(Modifier.entrance(3), onApply)
             }
         }
         item {

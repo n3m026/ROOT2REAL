@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("focus", false)) launch.focus.value = true
         intent.getStringExtra("quest")?.let { launch.quest.value = it }
         if (intent.getBooleanExtra("report", false)) launch.report.value = true
+        if (intent.getBooleanExtra("apply", false)) launch.apply.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

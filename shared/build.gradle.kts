@@ -38,7 +38,7 @@ kotlin {
             api(libs.cmp.resources)
             implementation(libs.cmp.backhandler)
             implementation(libs.cmp.icons)
-            implementation(libs.jb.lifecycle.viewmodel)
+            api(libs.jb.lifecycle.viewmodel) // AppViewModel is a ViewModel; apps that create it need the type
             implementation(libs.jb.lifecycle.runtime)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)

@@ -27,7 +27,8 @@ compose.desktop {
             description = "Your roadmap as a daily dungeon run. Offline; your data stays on this computer."
             vendor = "ROOT//TO//REAL contributors"
             windows { menuGroup = "ROOT2REAL"; upgradeUuid = "2f6c0d3e-7d0b-4a3e-9d55-6a1c9b1e0f42" }
-            macOS { bundleID = "io.github.luffy016.roottoreal" }
+            // shortcut: jpackage on macOS refuses a major version of 0, so Mac builds say 1.0.0 until the app reaches 1.0.
+            macOS { bundleID = "io.github.luffy016.roottoreal"; packageVersion = "1.0.0" }
         }
     }
 }

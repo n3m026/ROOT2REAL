@@ -27,6 +27,7 @@ targets:
         OTHER_LDFLAGS: [-framework, Shared]
         FRAMEWORK_SEARCH_PATHS: ["$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64   # Compose Multiplatform has no Intel-simulator build
     preBuildScripts:
       - name: Build the shared Kotlin framework
         script: |

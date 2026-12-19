@@ -13,7 +13,7 @@ kotlin {
     jvmToolchain(21)
     android {
         namespace = "io.github.luffy016.roottoreal.shared"
-        compileSdk = 37
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 26
         androidResources { enable = true }
     }

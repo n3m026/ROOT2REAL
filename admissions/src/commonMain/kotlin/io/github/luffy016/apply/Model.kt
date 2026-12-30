@@ -77,6 +77,22 @@ data class Check(
     val customStatus: String = if (source == "UNI_CUSTOM") "NOT_STARTED" else "NA", val notes: String = "",
 )
 
+/** The user's own calendar entry: anything worth remembering (an interview slot, an IELTS date, a call). */
+@Serializable
+data class CustomEvent(
+    val id: String, val title: String, val date: LocalDate,
+    /** Optional link to a university on the shortlist. */
+    val uniId: String? = null,
+    /** One of [CustomEvent.COLORS]. */
+    val color: String = "blue",
+    /** Remind this many days before (0 = on the day). */
+    val remindDaysBefore: List<Int> = listOf(1, 0),
+    val notes: String = "",
+    val done: Boolean = false,
+) {
+    companion object { val COLORS = listOf("blue", "green", "orange", "red", "purple", "teal") }
+}
+
 @Serializable
 data class Tracker(
     val schemaVersion: String = "1.0",
@@ -84,8 +100,9 @@ data class Tracker(
     val docs: List<Doc> = emptyList(),
     val unis: List<Uni> = emptyList(),
     val checklist: List<Check> = emptyList(),
-    /** Statuses changed in the app ("uni:UNI_01", "doc:DOC_CV", "chk:CHK_010"); a re-import keeps these. */
+    /** Statuses and dates changed in the app ("uni:UNI_01", "dates:UNI_01", "doc:DOC_CV", "chk:CHK_010"); a re-import keeps these. */
     val edited: Set<String> = emptySet(),
+    val custom: List<CustomEvent> = emptyList(),
 ) {
     fun doc(id: String) = docs.firstOrNull { it.id == id }
     fun uni(id: String) = unis.firstOrNull { it.id == id }
@@ -113,5 +130,14 @@ data class Tracker(
             else -> null
         })
     }, edited = edited + "uni:$id")
-    fun withoutUni(id: String) = copy(unis = unis.filter { it.id != id }, checklist = checklist.filter { it.uniId != id })
+    fun withoutUni(id: String) = copy(unis = unis.filter { it.id != id }, checklist = checklist.filter { it.uniId != id },
+        custom = custom.map { if (it.uniId == id) it.copy(uniId = null) else it })
+
+    /** A date changed in the app; kept when the workbook is imported again. */
+    fun withUniDates(id: String, change: (Uni) -> Uni) = copy(unis = unis.map { if (it.id == id) change(it) else it }, edited = edited + "dates:$id")
+
+    fun withCustom(e: CustomEvent) = copy(custom = custom.filter { it.id != e.id } + e)
+    fun withoutCustom(id: String) = copy(custom = custom.filter { it.id != id })
+    /** A fresh id for a new event. */
+    fun newCustomId(): String = "EVT_" + ((custom.mapNotNull { it.id.removePrefix("EVT_").toIntOrNull() }.maxOrNull() ?: 0) + 1).toString().padStart(3, '0')
 }

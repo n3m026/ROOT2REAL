@@ -35,8 +35,10 @@ object TrackerExport {
         val events = t.events(today)
         val calendar = listOf(listOf("event_id", "uni_id", "university_name", "event_type", "event_date", "reminder_start_date", "current_app_status",
             "reminder_state", "calendar_label")) +
-            events.mapIndexed { i, e -> listOf("EVT_" + (i + 1).toString().padStart(3, '0'), e.uni.id, e.uni.university, e.type.name, e.date, e.start,
-                e.uni.status, e.state.name, "${e.type.name}: ${e.uni.university} (${e.date})") }
+            events.mapIndexed { i, e -> listOf("EVT_" + (i + 1).toString().padStart(3, '0'), e.uni?.id, e.uni?.university, e.type.name, e.date, e.start,
+                e.uni?.status, e.state.name, "${e.title} (${e.date})") }
+        val custom = listOf(listOf("event_id", "title", "event_date", "uni_id", "remind_days_before", "color", "notes", "done")) +
+            t.custom.map { listOf(it.id, it.title, it.date, it.uniId, it.remindDaysBefore.joinToString(","), it.color, it.notes, yes(it.done)) }
         val submitted = t.unis.count { it.status in setOf("SUBMITTED", "INTERVIEW_TEST", "ADMITTED") }
         val dashboard = listOf(
             listOf("GERMANY MASTER'S TRACKER: exported by ROOT//TO//REAL on $today"),
@@ -46,7 +48,7 @@ object TrackerExport {
             emptyList(), listOf("Sheets 1 to 4 are the data; sheet 5 and the formula-style columns are recomputed by the app on import."),
         )
         return Workbook.write(listOf("0_Dashboard_&_Schema" to dashboard, "1_Student_Profile" to profile, "2_Global_Docs_Bucket" to docs,
-            "3_Uni_Shortlist" to unis, "4_Uni_Doc_Checklist" to checks, "5_Calendar_Triggers" to calendar))
+            "3_Uni_Shortlist" to unis, "4_Uni_Doc_Checklist" to checks, "5_Calendar_Triggers" to calendar, "6_Custom_Events" to custom))
     }
 
     private fun row(key: String, value: Any?, type: String) = listOf(key, value, type, null)
@@ -58,13 +60,18 @@ object TrackerExport {
         fun d(x: LocalDate) = x.toString().replace("-", "")
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ROOT2REAL//Admissions Tracker//EN", "CALSCALE:GREGORIAN")
         t.events(today).filter { it.state != EventState.DONE }.forEach { e ->
-            lines += listOf("BEGIN:VEVENT", "UID:${e.uni.id}-${e.type.name}@root2real", "DTSTAMP:${d(today)}T000000Z",
+            val u = e.uni
+            val about = listOfNotNull(e.custom?.notes, u?.program, u?.channel, u?.portalUrl).filter { it.isNotBlank() }
+            lines += listOf("BEGIN:VEVENT", "UID:${e.key}@root2real", "DTSTAMP:${d(today)}T000000Z",
                 "DTSTART;VALUE=DATE:${d(e.date)}", "DTEND;VALUE=DATE:${d(e.date.plusDays(1))}",
-                "SUMMARY:${esc("${e.type.label}: ${e.uni.university}")}",
-                "DESCRIPTION:${esc(listOf(e.uni.program, e.uni.channel, e.uni.portalUrl).filter { it.isNotBlank() }.joinToString(" · "))}")
-            val leads = if (e.type == EventType.HARD_DEADLINE || e.type == EventType.ACTION_DUE) t.profile.nagCadenceDays else listOf(daysBetween(e.start, e.date))
+                "SUMMARY:${esc(e.title)}", "DESCRIPTION:${esc(about.joinToString(" · "))}")
+            val leads = when (e.type) {
+                EventType.HARD_DEADLINE, EventType.ACTION_DUE -> t.profile.nagCadenceDays
+                EventType.CUSTOM -> e.custom!!.remindDaysBefore
+                else -> listOf(daysBetween(e.start, e.date))
+            }
             (leads.filter { it > 0 } + 0).distinct().forEach { n ->
-                lines += listOf("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:${esc("${e.type.label}: ${e.uni.university}")}", if (n == 0) "TRIGGER:PT0S" else "TRIGGER:-P${n}D", "END:VALARM")
+                lines += listOf("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:${esc(e.title)}", if (n == 0) "TRIGGER:PT0S" else "TRIGGER:-P${n}D", "END:VALARM")
             }
             lines += "END:VEVENT"
         }

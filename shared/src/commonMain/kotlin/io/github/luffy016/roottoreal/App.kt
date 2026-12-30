@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -136,8 +137,10 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                 dismissButton = { TextButton(onClick = vm::cancelRestore) { Text("Cancel") } },
             )
         }
-        Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
-            if (!focus && !settings && !journal && !apply) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Applications are their own space: the game's bars step aside while it's open.
+        if (apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize()) { apply = false }
+        else Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
+            if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("ROOT//TO//REAL", style = MaterialTheme.typography.titleLarge, color = Gold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
                 IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
@@ -168,7 +171,6 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             if (importUi != ImportUi.Idle) return@Scaffold RoadmapScreen(vm, importUi, today, m)
             LaunchedEffect(today != null) { if (today != null && tour < 0 && !uiPrefs.getBoolean("tourDone", false)) tour = 0 }
             LaunchedEffect(tour >= 0) { if (tour >= 0) { focus = false; settings = false } }
-            if (apply) return@Scaffold io.github.luffy016.roottoreal.apply.ApplyScreen(m) { apply = false }
             if (journal) return@Scaffold JournalScreen(vm.repo, today, m, onSave = vm::saveJournal) { journal = false }
             if (settings) return@Scaffold SettingsScreen(vm, today, m, onTour = { settings = false; tour = 0 }) { settings = false }
             AnimatedContent(

@@ -121,7 +121,18 @@ object TrackerImport {
             if (unis.isNotEmpty()) warn("4_Uni_Doc_Checklist", "No checklist found; created the 7 baseline documents for every university (plus a VPD item where needed).")
         }
 
-        val tracker = Tracker((version ?: "1.0"), p, docs, unis, checklist)
+        // ---- 6_Custom_Events (optional: the user's own calendar entries, written by the app's export) ----
+        val custom = table(wb.sheet("6_Custom_Events"), "6_Custom_Events", listOf("event_id", "title", "event_date"), issues, optional = true).orEmpty().mapNotNull { r ->
+            val id = r.get("event_id"); val title = r.get("title"); val day = date(r.get("event_date"), "${r.where} event_date")
+            if (id == null || title == null || day == null) { warn(r.where, "Row needs event_id, title and a valid event_date; skipped."); return@mapNotNull null }
+            val uni = r.get("uni_id")?.takeIf { it in uniIds }
+            if (r.get("uni_id") != null && uni == null) warn(r.where, "$title points to ${r.get("uni_id")}, which isn't in 3_Uni_Shortlist; kept it without a university.")
+            CustomEvent(id, title, day, uni, r.get("color")?.lowercase()?.takeIf { it in CustomEvent.COLORS } ?: "blue",
+                r.get("remind_days_before")?.split(',')?.mapNotNull { int(it) }?.filter { it >= 0 }?.distinct() ?: listOf(1, 0),
+                r.get("notes").orEmpty(), bool(r.get("done")))
+        }.let { dedupe(it, { it.id }, "6_Custom_Events", "event_id", issues) }
+
+        val tracker = Tracker((version ?: "1.0"), p, docs, unis, checklist, custom = custom)
         return ImportResult(tracker.takeIf { issues.none { it.error } }, issues)
     }
 

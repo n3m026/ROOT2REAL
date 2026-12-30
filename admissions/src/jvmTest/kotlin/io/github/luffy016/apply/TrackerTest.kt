@@ -36,7 +36,7 @@ class TrackerTest {
     @Test fun deadlineNagsFollowTheCadence() {
         val t = Sample.tracker
         val u = t.unis.first { it.id == "UNI_01" }; val d = u.hardDeadline
-        fun nags(day: LocalDate, tr: Tracker = t) = tr.remindersOn(day).filter { it.uni.id == u.id && it.type == EventType.HARD_DEADLINE }
+        fun nags(day: LocalDate, tr: Tracker = t) = tr.remindersOn(day).filter { it.uni?.id == u.id && it.type == EventType.HARD_DEADLINE }
         listOf(14, 7, 3, 1, 0).forEach { assertEquals(1, nags(d.plusDays(-it)).size, "nag $it days before") }
         listOf(13, 6, 2).forEach { assertTrue(nags(d.plusDays(-it)).isEmpty(), "quiet $it days before") }
         assertEquals(1, nags(d.plusDays(3)).size, "missed: every 3 days")
@@ -48,7 +48,7 @@ class TrackerTest {
 
     @Test fun anOpenedPortalIsNotAMissedDeadline() {
         val u = Sample.tracker.unis.first()
-        val e = Sample.tracker.events(u.portalOpen!!.plusDays(5)).first { it.uni.id == u.id && it.type == EventType.PORTAL_OPEN }
+        val e = Sample.tracker.events(u.portalOpen!!.plusDays(5)).first { it.uni?.id == u.id && it.type == EventType.PORTAL_OPEN }
         assertEquals(EventState.DONE, e.state)
     }
 
@@ -77,6 +77,27 @@ class TrackerTest {
         assertEquals(Sample.tracker.uni("UNI_02")!!.hardDeadline.plusDays(7), m.uni("UNI_02")!!.hardDeadline, "new date taken")
         assertEquals("READY", m.doc("DOC_CV")!!.status)
         assertTrue(m.uni("UNI_03") != null && issues.any { "UNI_03" in it.message }, "dropped university kept and reported")
+    }
+
+    @Test fun myOwnEventsRemindOnTheChosenDays() {
+        val e = Sample.tracker.custom.first()
+        fun mine(day: LocalDate, t: Tracker = Sample.tracker) = t.remindersOn(day).filter { it.type == EventType.CUSTOM }
+        assertEquals(listOf(3, 0), e.remindDaysBefore)
+        assertEquals(1, mine(e.date.plusDays(-3)).size); assertEquals(1, mine(e.date).size)
+        assertTrue(mine(e.date.plusDays(-1)).isEmpty() && mine(e.date.plusDays(1)).isEmpty())
+        assertTrue(mine(e.date, Sample.tracker.withCustom(e.copy(done = true))).isEmpty(), "done means quiet")
+        assertEquals("EVT_002", Sample.tracker.newCustomId())
+    }
+
+    @Test fun reimportKeepsDatesAndEventsAddedInTheApp() {
+        val moved = LocalDate(2027, 3, 20)
+        val mine = CustomEvent("EVT_009", "Call the international office", LocalDate(2027, 2, 2))
+        val old = Sample.tracker.withUniDates("UNI_01") { it.withDate(EventType.HARD_DEADLINE, moved) }.withCustom(mine)
+        val (m, _) = merge(old, Sample.tracker)
+        assertEquals(moved, m.uni("UNI_01")!!.hardDeadline, "date edited in the app kept")
+        assertEquals(Sample.tracker.uni("UNI_02")!!.hardDeadline, m.uni("UNI_02")!!.hardDeadline)
+        assertEquals(listOf("EVT_001", "EVT_009"), m.custom.map { it.id })
+        assertEquals(m, merge(m, Sample.tracker).first, "merging twice changes nothing")
     }
 
     @Test fun passportNeedsTwelveMonthsAfterTheSemesterStarts() {
@@ -125,5 +146,6 @@ object Sample {
             listOf("DOC_APS", "DOC_PASSPORT", "DOC_TRANSCRIPTS", "DOC_IELTS", "DOC_CV").mapIndexed { j, doc -> Check("CHK_${i}${j}", u, doc, doc.removePrefix("DOC_").lowercase()) } +
                 listOfNotNull(Check("CHK_${i}9", u, "CUSTOM_${u}_SOP", "Statement of purpose for this program", "UNI_CUSTOM", "YES", "DRAFTING"))
         },
+        custom = listOf(CustomEvent("EVT_001", "Book the IELTS test", d("2027-01-05"), "UNI_01", "orange", listOf(3, 0), "Test centre in your city")),
     )
 }

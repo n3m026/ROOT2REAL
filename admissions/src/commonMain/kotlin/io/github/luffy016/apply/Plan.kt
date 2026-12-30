@@ -5,20 +5,39 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
 enum class EventType(val label: String) {
-    VPD_ORDER("Order VPD"), PORTAL_OPEN("Portal opens"), TARGET_APPLY("Target submit"), HARD_DEADLINE("Deadline"), ACTION_DUE("Fix due")
+    VPD_ORDER("Order VPD"), PORTAL_OPEN("Portal opens"), TARGET_APPLY("Target submit"), HARD_DEADLINE("Deadline"), ACTION_DUE("Fix due"), CUSTOM("My event")
 }
 enum class EventState { UPCOMING, ACTIVE_NAG, OVERDUE_MISSED, DONE }
 
-/** One calendar entry, always recomputed from the universities and the profile (never stored). */
-data class Event(val uni: Uni, val type: EventType, val date: LocalDate, val start: LocalDate, val state: EventState)
+/**
+ * One calendar entry, always recomputed from the universities, the profile and the user's own events (never stored).
+ * [uni] is null only for a personal event not linked to a university; [custom] is set for the user's own events.
+ */
+data class Event(val uni: Uni?, val type: EventType, val date: LocalDate, val start: LocalDate, val state: EventState, val custom: CustomEvent? = null) {
+    /** "Deadline: TU X" or the user's own title. */
+    val title: String get() = custom?.title ?: "${type.label}: ${uni?.university.orEmpty()}"
+    val key: String get() = custom?.id ?: "${uni?.id}-${type.name}"
+}
+
+/** The university date behind an event type (CUSTOM has none). */
+fun Uni.dateOf(type: EventType): LocalDate? = when (type) {
+    EventType.VPD_ORDER -> vpdOrderBy; EventType.PORTAL_OPEN -> portalOpen; EventType.TARGET_APPLY -> targetApply
+    EventType.HARD_DEADLINE -> hardDeadline; EventType.ACTION_DUE -> actionDue; EventType.CUSTOM -> null
+}
+
+fun Uni.withDate(type: EventType, d: LocalDate): Uni = when (type) {
+    EventType.VPD_ORDER -> copy(vpdOrderBy = d, vpdOrderByEstimated = false); EventType.PORTAL_OPEN -> copy(portalOpen = d)
+    EventType.TARGET_APPLY -> copy(targetApply = d); EventType.HARD_DEADLINE -> copy(hardDeadline = d); EventType.ACTION_DUE -> copy(actionDue = d)
+    EventType.CUSTOM -> this
+}
 
 /** One reminder for a given day; a day's reminders are shown as one notification. */
-data class Reminder(val uni: Uni, val type: EventType, val text: String, val urgent: Boolean)
+data class Reminder(val uni: Uni?, val type: EventType, val text: String, val urgent: Boolean)
 
 /** A document that runs out too early. */
 data class ExpiryWarning(val doc: Doc, val needed: LocalDate)
 
-fun Tracker.events(today: LocalDate): List<Event> = unis.flatMap { u ->
+fun Tracker.events(today: LocalDate): List<Event> = (unis.flatMap { u ->
     val p = profile
     val applied = u.status in Codes.APPLIED || u.submitted != null
     listOfNotNull(
@@ -35,16 +54,26 @@ fun Tracker.events(today: LocalDate): List<Event> = unis.flatMap { u ->
         Event(u, type, date, start, when { done || (passed && type == EventType.PORTAL_OPEN) -> EventState.DONE; passed -> EventState.OVERDUE_MISSED
             today >= start -> EventState.ACTIVE_NAG; else -> EventState.UPCOMING })
     }
-}.sortedWith(compareBy({ it.date }, { it.type.ordinal }))
+} + custom.map { c ->
+    val start = c.date.plusDays(-(c.remindDaysBefore.maxOrNull() ?: 0))
+    Event(c.uniId?.let { uni(it) }, EventType.CUSTOM, c.date, start, when { c.done -> EventState.DONE; today > c.date -> EventState.OVERDUE_MISSED
+        today >= start -> EventState.ACTIVE_NAG; else -> EventState.UPCOMING }, c)
+}).sortedWith(compareBy({ it.date }, { it.type.ordinal }))
 
 /**
  * What to remind about on [day]:
  *  - deadlines and fixes: on each nag_cadence day before (14, 7, 3, 1), on the day, then every 3 days for up to 30 days
  *    after, until the status says it's submitted or dropped;
- *  - VPD order, portal opening and target date: when the reminder window starts, and on the day.
+ *  - VPD order, portal opening and target date: when the reminder window starts, and on the day;
+ *  - the user's own events: on each chosen day before, until marked done.
  */
 fun Tracker.remindersOn(day: LocalDate): List<Reminder> = events(day).filter { it.state != EventState.DONE }.mapNotNull { e ->
-    val left = daysBetween(day, e.date); val u = e.uni; val name = u.university
+    val left = daysBetween(day, e.date); val u = e.uni
+    if (e.type == EventType.CUSTOM) {
+        val c = e.custom!!
+        return@mapNotNull if (left in c.remindDaysBefore) Reminder(u, e.type, if (left == 0) "${c.title}: today." else "${c.title}: in ${days(left)} (${e.date}).", left <= 1) else null
+    }
+    u!!; val name = u.university
     val (ready, total) = readiness(u.id)
     val docs = if (total > 0) " ($ready of $total documents ready)" else ""
     when (e.type) {
@@ -92,8 +121,13 @@ fun Tracker.expiryWarnings(): List<ExpiryWarning> {
 fun merge(old: Tracker, new: Tracker): Pair<Tracker, List<Issue>> {
     val issues = mutableListOf<Issue>()
     val docs = new.docs.map { d -> old.doc(d.id)?.takeIf { "doc:${d.id}" in old.edited }?.let { d.copy(status = it.status) } ?: d }
-    val unis = new.unis.map { u ->
-        old.uni(u.id)?.takeIf { "uni:${u.id}" in old.edited }?.let { u.copy(status = it.status, submitted = it.submitted) } ?: u
+    val unis = new.unis.map { u0 ->
+        val o = old.uni(u0.id)
+        var u = u0
+        if (o != null && "uni:${u.id}" in old.edited) u = u.copy(status = o.status, submitted = o.submitted)
+        if (o != null && "dates:${u.id}" in old.edited) u = u.copy(vpdOrderBy = o.vpdOrderBy, vpdOrderByEstimated = o.vpdOrderByEstimated, portalOpen = o.portalOpen,
+            targetApply = o.targetApply, hardDeadline = o.hardDeadline, expectedDecision = o.expectedDecision, actionDue = o.actionDue)
+        u
     }
     val checks = new.checklist.map { c ->
         old.checklist.firstOrNull { it.id == c.id }?.takeIf { "chk:${c.id}" in old.edited }?.let { c.copy(customStatus = it.customStatus) } ?: c
@@ -103,7 +137,7 @@ fun merge(old: Tracker, new: Tracker): Pair<Tracker, List<Issue>> {
     val goneDocs = old.docs.filter { o -> docs.none { it.id == o.id } }
     goneDocs.forEach { issues += Issue(false, "2_Global_Docs_Bucket", "${it.name} (${it.id}) isn't in the new file; kept it.") }
     val keptChecks = old.checklist.filter { o -> o.uniId in goneUnis.map { it.id } && checks.none { it.id == o.id } }
-    val kept = setOf("uni:", "doc:", "chk:")
-    return Tracker(new.schemaVersion, new.profile, docs + goneDocs, unis + goneUnis, checks + keptChecks,
-        old.edited.filter { k -> kept.any { k.startsWith(it) } }.toSet()) to issues
+    // The user's own events belong to the app: keep them all, and add any new ones from the file.
+    val custom = old.custom + new.custom.filter { n -> old.custom.none { it.id == n.id } }
+    return Tracker(new.schemaVersion, new.profile, docs + goneDocs, unis + goneUnis, checks + keptChecks, old.edited, custom) to issues
 }

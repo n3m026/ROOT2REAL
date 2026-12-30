@@ -144,6 +144,9 @@ import io.github.luffy016.roottoreal.ui.Label
 import io.github.luffy016.roottoreal.ui.Looks
 import io.github.luffy016.roottoreal.ui.Muted
 import io.github.luffy016.roottoreal.ui.PopText
+import io.github.luffy016.roottoreal.ui.Numeral
+import io.github.luffy016.roottoreal.ui.friendlyDate
+import androidx.compose.ui.unit.sp
 import io.github.luffy016.roottoreal.ui.Radius
 import io.github.luffy016.roottoreal.ui.SkeletonList
 import io.github.luffy016.roottoreal.ui.SwigoPortrait
@@ -488,7 +491,7 @@ private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> U
             }
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(e.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${day(e.date)} · ${inDays(d)}", style = MaterialTheme.typography.bodySmall, color = if (e.state == EventState.OVERDUE_MISSED) Crimson else Muted)
+                Text(friendlyDate(e.date), style = MaterialTheme.typography.bodySmall, color = if (e.state == EventState.OVERDUE_MISSED) Crimson else Muted)
             }
             DayBadge(d)
         }
@@ -538,20 +541,20 @@ private fun Hero(t: Tracker, today: LocalDate, next: Event?) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 24.dp).tilt(tilt)) {
             Box(Modifier.matchParentSize().depth(tilt, -1.5f).graphicsLayer { translationY = 8.dp.toPx(); scaleX = 0.94f }.glass(shape, 0.5f))
             Column(Modifier.fillMaxWidth().glass(shape).padding(24.dp)) {
-                Text("Application progress", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
-                    Box(Modifier.depth(tilt, 1f)) { Ring(if (total == 0) 0f else done / total.toFloat(), 104.dp, if (total > 0 && done == total) Emerald else Gold) }
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                        PopText("$submitted / $active", MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
-                        Text("universities submitted", style = MaterialTheme.typography.bodySmall, color = Muted)
-                        PopText("$done / $total", MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                        Text("documents ready", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.depth(tilt, 1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Ring(if (total == 0) 0f else done / total.toFloat(), 104.dp, if (total > 0 && done == total) Emerald else Gold)
+                        Text("documents", style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 24.dp)) {
+                        PopText("$submitted/$active", Numeral.copy(fontSize = 40.sp, lineHeight = 48.sp))
+                        Text("submitted", style = MaterialTheme.typography.labelMedium, color = Muted)
                     }
                     Box(Modifier.depth(tilt, 2f)) { SwigoPortrait(pose, 64.dp, description = "SWIGO") }
                 }
                 if (next != null && d != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
                     DayBadge(d)
-                    Text("  ${inDays(d).replaceFirstChar { it.uppercase() }}: ${next.title}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("  ${next.title}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

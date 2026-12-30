@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.luffy016.apply.Codes
 import io.github.luffy016.apply.Event
 import io.github.luffy016.apply.EventState
@@ -150,7 +151,7 @@ internal fun Ring(fraction: Float, size: Dp = 96.dp, color: Color = Gold, label:
             drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), box, style = Stroke(w))
             drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
         }
-        Text(label, style = if (size >= 90.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(label, style = if (size >= 90.dp) io.github.luffy016.roottoreal.ui.Numeral.copy(fontSize = 24.sp, lineHeight = 32.sp) else MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -210,13 +211,12 @@ internal fun TickCircle(done: Boolean, what: String, onToggle: () -> Unit) {
 }
 
 /** Urgency in words, not just a number: the exact count sits next to it. */
-internal fun urgency(d: Int) = when { d < 0 -> "Overdue"; d == 0 -> "Today"; d == 1 -> "Tomorrow"; d <= 3 -> "Urgent"; d <= 14 -> "Soon"; d <= 60 -> "Upcoming"; else -> "Later" }
-internal fun inDays(d: Int) = when { d == 0 -> "today"; d == 1 -> "in 1 day"; d > 0 -> "in $d days"; d == -1 -> "1 day ago"; else -> "${-d} days ago" }
 
 @Composable
 internal fun DayBadge(d: Int) {
     val c = when { d <= 3 -> Crimson; d <= 14 -> Amber; else -> Gold }
-    Text(urgency(d), style = MaterialTheme.typography.labelMedium, color = c, fontWeight = FontWeight.Bold, maxLines = 1,
+    // The colour says how urgent; the words say when.
+    Text(when { d < 0 -> "Overdue"; d == 0 -> "Today"; d == 1 -> "Tomorrow"; else -> "$d days" }, style = MaterialTheme.typography.labelMedium, color = c, fontWeight = FontWeight.Bold, maxLines = 1,
         modifier = Modifier.background(c.copy(alpha = 0.14f), ContinuousShape(Radius.Small)).padding(horizontal = 8.dp, vertical = 4.dp))
 }
 
@@ -283,8 +283,8 @@ fun NextApplicationTile(modifier: Modifier, onOpen: () -> Unit) {
             SwigoPortrait(Res.drawable.swigo_curious, 44.dp, float = false)
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(next.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text((if (d < 0) "${-d} days ago, update it" else if (d == 0) "today" else "in $d ${if (d == 1) "day" else "days"}") +
-                    if (total > 0) " · $ready of $total documents ready" else "", style = MaterialTheme.typography.bodySmall, color = if (d <= 3) Crimson else Muted)
+                Text((if (d < 0) "overdue, update it" else if (d == 0) "today" else if (d == 1) "tomorrow" else "in $d days") +
+                    if (total > 0) " · $ready/$total docs" else "", style = MaterialTheme.typography.bodySmall, color = if (d <= 3) Crimson else Muted)
             }
         }
     }

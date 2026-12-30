@@ -246,12 +246,12 @@ fun WorldMap(vm: AppViewModel, ui: TodayUi, modifier: Modifier) {
                 val final = i == list.lastIndex
                 Box(Modifier.offset((cx(i) - 44f).dp, (cy(i) - 44f).dp).entrance(i)) { CastleNode(c, celebrate = changes.any { it.first == i }) { open = i } }
                 Column(Modifier.offset((cx(i) - 85f).dp, (cy(i) + 50f).dp).width(170.dp)
-                    .background(Background.copy(alpha = 0.85f), RoundedCornerShape(Radius.Small)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    .background(Background.copy(alpha = 0.85f), ContinuousShape(Radius.Small)).padding(horizontal = 8.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     // Where am I, and where am I going (the last castle).
                     if (c.state == CastleState.CURRENT || final) Text(if (c.state == CastleState.CURRENT) "You are here" else "Destination",
                         style = MaterialTheme.typography.labelLarge, color = if (c.state == CastleState.CURRENT) Background else Gold,
-                        modifier = Modifier.padding(bottom = 2.dp).background(if (c.state == CastleState.CURRENT) Gold else Background, RoundedCornerShape(Radius.Small))
+                        modifier = Modifier.padding(bottom = 2.dp).background(if (c.state == CastleState.CURRENT) Gold else Background, ContinuousShape(Radius.Small))
                             .padding(horizontal = 8.dp, vertical = 1.dp))
                     Text(if (c.state == CastleState.UNCHARTED) "Uncharted lands" else c.phase.title, style = MaterialTheme.typography.titleSmall,
                         textAlign = TextAlign.Center, maxLines = 2, color = if (c.state.ahead) Muted else Ink)
@@ -287,7 +287,7 @@ fun WorldMap(vm: AppViewModel, ui: TodayUi, modifier: Modifier) {
         val c = list[i]
         ModalBottomSheet(onDismissRequest = { open = null }, containerColor = Card) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Icon(Icons.Filled.Castle, null, tint = stateColor(c.state), modifier = Modifier.size(32.dp))
                     Column {
                         Text(c.phase.title, style = MaterialTheme.typography.titleLarge)
@@ -346,9 +346,9 @@ private fun CastleNode(c: Castle, celebrate: Boolean, onClick: () -> Unit) {
         Icon(Icons.Filled.Castle, null, tint = when { fog -> Muted.copy(alpha = 0.35f); c.state == CastleState.DISCOVERED -> Muted; else -> color }, modifier = Modifier.size(40.dp))
         when (c.state) {
             CastleState.MASTERED -> Icon(Icons.Filled.WorkspacePremium, null, tint = Gold, modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
-                .background(Background, CircleShape).padding(3.dp))
+                .background(Background, CircleShape).padding(4.dp))
             CastleState.CONQUERED -> Icon(Icons.Filled.Flag, null, tint = Emerald, modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
-                .background(Background, CircleShape).padding(3.dp))
+                .background(Background, CircleShape).padding(4.dp))
             CastleState.DISCOVERED -> Icon(Icons.Filled.Lock, null, tint = Muted, modifier = Modifier.align(Alignment.BottomEnd).size(24.dp)
                 .background(Background, CircleShape).border(1.dp, Border, CircleShape).padding(4.dp))
             CastleState.UNCHARTED -> Text("?", style = MaterialTheme.typography.titleMedium, color = Muted, modifier = Modifier.align(Alignment.BottomEnd)

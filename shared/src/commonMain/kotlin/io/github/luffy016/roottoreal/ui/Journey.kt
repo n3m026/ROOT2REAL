@@ -99,12 +99,12 @@ fun JournalCard(entry: JournalEntity?, cleared: Boolean, onSave: (String, Int) -
             Text("${FEELINGS[entry.feeling]}: ${entry.text}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = { editing = true }) { Text("Edit note") }
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 FEELINGS.forEachIndexed { i, f -> FilterChip(selected = feeling == i, onClick = { feeling = i }, label = { Text(f) }) }
             }
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().padding(top = 6.dp), minLines = 2,
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2,
                 placeholder = { Text("One thing I learned, one thing that was hard...") })
-            Button(onClick = { onSave(text.trim(), feeling); editing = false }, enabled = text.isNotBlank(), modifier = Modifier.padding(top = 6.dp)) { Text("Save note") }
+            Button(onClick = { onSave(text.trim(), feeling); editing = false }, enabled = text.isNotBlank(), modifier = Modifier.padding(top = 8.dp)) { Text("Save note") }
         }
     }
 }
@@ -135,19 +135,19 @@ fun CampDialog(canStartToday: Boolean, maxDays: Int, onDismiss: () -> Unit, onCa
             Column {
                 Text("Pause the journey for a few days: sick, travelling, exams. Later floors move back, and paused days never break your streak.",
                     style = MaterialTheme.typography.bodyMedium)
-                Text("How long?", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("How long?", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3, 7, 14).filter { it <= maxDays }.forEach { d -> FilterChip(selected = days == d, onClick = { days = d }, label = { Text(if (d == 1) "1 day" else "$d days") }) }
                 }
                 Text("Starting", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = tomorrow, onClick = { tomorrow = true }, label = { Text("Tomorrow") })
                     if (canStartToday) FilterChip(selected = !tomorrow, onClick = { tomorrow = false }, label = { Text("Today") })
                 }
             }
         },
         confirmButton = { Button(onClick = { onCamp(tomorrow, days); onDismiss() }) { Text("Make camp") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Label("Cancel") } })
 }
 
 /** The week in numbers with SWIGO (Sunday notification, Log tab). */
@@ -156,7 +156,7 @@ fun CampDialog(canStartToday: Boolean, maxDays: Int, onDismiss: () -> Unit, onCa
 fun WeekReportSheet(repo: Repo, ui: TodayUi, onDismiss: () -> Unit) {
     val r by produceState<WeekReport?>(null, ui) { value = repo.weekReport(ui.active) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Card) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             val good = (r?.floorsCleared ?: 0) >= 5
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SwigoPortrait(if (good) Res.drawable.swigo_proud else Res.drawable.swigo_focused, 88.dp)
@@ -166,11 +166,11 @@ fun WeekReportSheet(repo: Repo, ui: TodayUi, onDismiss: () -> Unit) {
                 }
             }
             val rep = r ?: return@Column
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile(Modifier.weight(1f)) { CountingText(rep.floorsCleared, MaterialTheme.typography.headlineMedium, Emerald); Text("of ${rep.floorsTotal} floors cleared", style = MaterialTheme.typography.labelMedium, color = Muted) }
                 Tile(Modifier.weight(1f)) { CountingText(rep.xp, MaterialTheme.typography.headlineMedium, Gold, format = { "+${grouped(it)}" }); Text("XP this week", style = MaterialTheme.typography.labelMedium, color = Muted) }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile(Modifier.weight(1f)) { CountingText(rep.streak, MaterialTheme.typography.headlineMedium, Ember); Text("day streak", style = MaterialTheme.typography.labelMedium, color = Muted) }
                 Tile(Modifier.weight(1f)) { Text(rep.rightPct?.let { "$it%" } ?: "–", style = MaterialTheme.typography.headlineMedium); Text("right in training", style = MaterialTheme.typography.labelMedium, color = Muted) }
             }
@@ -197,14 +197,14 @@ fun JournalScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onSave: (String,
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Text("Journal", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Done") }
+                TextButton(onClick = onClose) { Label("Done") }
             }
             Text("One line a day: how it felt, what you learned. It helps on hard days to see how far you've come.",
                 style = MaterialTheme.typography.bodySmall, color = Muted)
             if (ui != null) {
                 val today = ui.mission.date.toString()
                 val cleared = ui.mission.items.filter { it.task.priority == "required" }.let { r -> r.isNotEmpty() && r.all { it.done } }
-                Box(Modifier.padding(vertical = 12.dp)) { JournalCard(entries.firstOrNull { it.logicalDate == today }, cleared, onSave) }
+                Box(Modifier.padding(vertical = 16.dp)) { JournalCard(entries.firstOrNull { it.logicalDate == today }, cleared, onSave) }
                 Text("Earlier", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
             }
         }

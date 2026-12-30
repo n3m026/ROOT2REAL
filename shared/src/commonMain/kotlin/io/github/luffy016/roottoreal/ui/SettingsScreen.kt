@@ -36,7 +36,7 @@ fun SettingsScreen(vm: AppViewModel, today: TodayUi?, modifier: Modifier, onTour
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text("Done") }
+            TextButton(onClick = onClose) { Label("Done") }
         }
         LookPicker()
         HorizontalDivider()
@@ -51,27 +51,27 @@ fun SettingsScreen(vm: AppViewModel, today: TodayUi?, modifier: Modifier, onTour
             io.github.luffy016.roottoreal.ReminderPrefs.setFlag("weekly", it) }
         NotifyToggle("Application deadlines", "9:00 am: VPD, portal and deadline reminders from your university tracker, until each one is submitted.",
             io.github.luffy016.roottoreal.ReminderPrefs.applyReminders()) { io.github.luffy016.roottoreal.ReminderPrefs.setFlag("apply", it) }
-        if (today != null) OutlinedButton(onClick = vm::previewNotifications, Modifier.fillMaxWidth()) { Text("Preview notifications") }
+        if (today != null) OutlinedButton(onClick = vm::previewNotifications, Modifier.fillMaxWidth()) { Label("Preview notifications") }
         HorizontalDivider()
         if (Env.platform.hasWidget) {
             Section("Home-screen widget", "SWIGO keeps you company: today's day, missions, streak and XP. Resize it for the small, medium or large layout. Tap SWIGO for a head pat.")
             OutlinedButton(onClick = { Env.platform.pinWidget() }, Modifier.fillMaxWidth()) { Text("Add widget to home screen") }
         }
-        if (today != null) OutlinedButton(onClick = onTour, Modifier.fillMaxWidth()) { Text("Replay SWIGO's tour") }
+        if (today != null) OutlinedButton(onClick = onTour, Modifier.fillMaxWidth()) { Label("Replay SWIGO's tour") }
         SwigoSettings()
         HorizontalDivider()
         Section("Your data", "Everything stays on this device. Save a backup file now and then, especially before changing devices.")
         NotifyToggle("Automatic weekly backup", "Every Sunday to ${Env.platform.backupPlace} (keeps the last four)." +
             (io.github.luffy016.roottoreal.ReminderPrefs.lastBackup()?.let { " Last: $it." } ?: ""), io.github.luffy016.roottoreal.ReminderPrefs.autoBackup()) {
             io.github.luffy016.roottoreal.ReminderPrefs.setFlag("autoBackup", it) }
-        OutlinedButton(onClick = vm::backupNow, Modifier.fillMaxWidth()) { Text("Back up now") }
-        OutlinedButton(onClick = files.backup, Modifier.fillMaxWidth()) { Text("Save a backup somewhere else") }
-        OutlinedButton(onClick = files.restore, Modifier.fillMaxWidth()) { Text("Restore from a backup") }
+        OutlinedButton(onClick = vm::backupNow, Modifier.fillMaxWidth()) { Label("Back up now") }
+        OutlinedButton(onClick = files.backup, Modifier.fillMaxWidth()) { Label("Save a backup somewhere else") }
+        OutlinedButton(onClick = files.restore, Modifier.fillMaxWidth()) { Label("Restore from a backup") }
         HorizontalDivider()
         Section("Roadmap", today?.let { "Current: ${it.active.roadmap.roadmap!!.title}. Adding a newer version of the same roadmap keeps your progress." }
             ?: "No roadmap yet.")
-        OutlinedButton(onClick = files.paste, Modifier.fillMaxWidth()) { Text("Paste roadmap from AI chat") }
-        OutlinedButton(onClick = files.import, Modifier.fillMaxWidth()) { Text(if (today == null) "Choose roadmap file(s)" else "Add or update from file(s)") }
+        OutlinedButton(onClick = files.paste, Modifier.fillMaxWidth()) { Label("Paste roadmap from AI chat") }
+        OutlinedButton(onClick = files.import, Modifier.fillMaxWidth()) { Label(if (today == null) "Choose roadmap file(s)" else "Add or update from file(s)") }
         HorizontalDivider()
         Text("ROOT//TO//REAL works offline and has no internet access. No accounts, no tracking. Your data never leaves this device.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -115,7 +115,7 @@ private fun SwigoSettings() {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Choices(options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (k, label) ->
             androidx.compose.material3.FilterChip(selected = k == selected, onClick = { onPick(k) }, label = { Text(label) })
         }
@@ -128,8 +128,8 @@ private fun LookPicker() {
     val current = Looks.look
     Section("Look", "Pick the one that feels calm to you. You can switch any time.")
     LookTiles()
-    Text(current.blurb, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 6.dp))
-    Text("Text size", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+    Text(current.blurb, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
+    Text("Text size", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
     Choices(Looks.textScales.map { (scale, label) -> scale.toString() to label }, Looks.textScale.toString()) { Looks.choose(scale = it.toFloat()) }
 }
 
@@ -142,17 +142,17 @@ fun LookTiles() {
         rowLooks.forEach { l ->
             val selected = l == current
             Column(Modifier.weight(1f).fillMaxHeight()
-                .border(if (selected) 2.dp else 1.dp, if (selected) l.highlight else Border, androidx.compose.foundation.shape.RoundedCornerShape(Radius.Medium))
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.Medium))
+                .border(if (selected) 2.dp else 1.dp, if (selected) l.highlight else Border, ContinuousShape(Radius.Medium))
+                .clip(ContinuousShape(Radius.Medium))
                 .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { Looks.choose(l = l) }
-                .background(l.bg).padding(10.dp)) {
+                .background(l.bg).padding(8.dp)) {
                 // Mini screen: a panel, a highlight bar and a line of text in the look's own colours.
-                Column(Modifier.fillMaxWidth().background(l.card, androidx.compose.foundation.shape.RoundedCornerShape(Radius.Small)).padding(8.dp)) {
+                Column(Modifier.fillMaxWidth().background(l.card, ContinuousShape(Radius.Small)).padding(8.dp)) {
                     Text("Floor 63", color = l.ink, style = MaterialTheme.typography.labelLarge)
-                    androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).background(l.border, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).background(l.border, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.6f).height(4.dp).background(l.highlight, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
                     }
-                    Text("+120 XP", color = l.highlight, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
+                    Text("+120 XP", color = l.highlight, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
                 }
                 Text(l.name, color = l.ink, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 Text(if (selected) "In use" else "Tap to try", color = l.muted, style = MaterialTheme.typography.labelMedium)

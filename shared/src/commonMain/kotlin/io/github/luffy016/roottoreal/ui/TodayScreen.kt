@@ -103,8 +103,8 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     // null until loaded: no "LV 1, 0 XP" flash while the records arrive.
     val xpRows by repo.xpFlow().collectAsState(null)
     val dayRows by repo.daysFlow(ui.active.enrollment.id).collectAsState(null)
-    val xp = xpRows ?: return Box(modifier.fillMaxSize())
-    val days = dayRows ?: return Box(modifier.fillMaxSize())
+    val xp = xpRows ?: return SkeletonList(modifier)
+    val days = dayRows ?: return SkeletonList(modifier)
     val xpTotal = xp.sumOf { it.amount }
     val doneToday = m.items.any { it.done }
     val streak = Streaks.current(ui.active.streakRecords(days, doneToday), ui.active.settings.streak.freezes)
@@ -124,19 +124,19 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     // A quest tapped on the widget opens expanded here.
     LaunchedEffect(openQuest) { if (openQuest != null) { open = openQuest; onQuestOpened() } }
     val phase = (m.status as? DayStatus.Journey)?.let { s -> ui.active.roadmap.phases.firstOrNull { s.day in it.fromDay..it.toDay }?.title }
-    // One plain sentence: the game flavour never hides what to actually do.
+    // A few words under the gems: they already show how many are done.
     val status = when {
-        counted.isEmpty() -> "No quests you must do today."
-        cleared -> "Every quest done today."
-        done == 0 -> "${counted.size} quests today, about ${duration(left.sumOf { it.task.durationMinutes })}"
-        else -> "$done of ${counted.size} quests done, ${left.size} to go"
+        counted.isEmpty() -> "Nothing required today"
+        cleared -> "Floor cleared"
+        done == 0 -> "${counted.size} quests · about ${duration(left.sumOf { it.task.durationMinutes })}"
+        else -> "${left.size} to go · about ${duration(left.sumOf { it.task.durationMinutes })}"
     }
     val attempt = (m.status as? DayStatus.Journey)?.attempt ?: 0
-    val dayNote = if (attempt > 0) (if (m.dayType == "assessment") "Boss gate rematch: second chance to conquer this castle." else "Retraining: replaying this floor before the gate rematch.") else when (m.dayType) {
-        "review" -> "Review floor: go over this week and write it up."
-        "assessment" -> "Boss gate: prove you've mastered this stage."
-        "buffer" -> "Safe room: finish anything left over."
-        "rest" -> "Camp day: rest and recover."
+    val dayNote = if (attempt > 0) (if (m.dayType == "assessment") "Boss rematch: your second try" else "Retraining before the rematch") else when (m.dayType) {
+        "review" -> "Review floor: recap the week"
+        "assessment" -> "Boss gate: prove this stage"
+        "buffer" -> "Safe room: catch up"
+        "rest" -> "Camp day: rest"
         else -> null
     }
     val progress by animateFloatAsState(if (counted.isEmpty()) 0f else done.toFloat() / counted.size, tween(600), label = "floor")
@@ -153,44 +153,61 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
         paused = m.status is DayStatus.Paused,
         bossInDays = (m.status as? DayStatus.Journey)?.day?.let { d -> ((d + 1)..minOf(d + 3, total)).firstOrNull(ui.active.schedule::isGate)?.let { (it - d).toLong() } })
 
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Confetti when the last quest of the floor is ticked (not when opening an already cleared day).
+    var wasCleared by remember { mutableStateOf(cleared) }
+    var burst by remember { mutableStateOf(0) }
+    LaunchedEffect(cleared) { if (cleared && !wasCleared) burst++; wasCleared = cleared }
+    Box(modifier.fillMaxWidth()) {
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            // Bento: the floor is the big tile; level and streak stack beside it; focus mode is a wide strip below.
             val boss = m.dayType == "assessment"
             val level = Xp.level(xpTotal)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Tile(Modifier.weight(1.55f).fillMaxHeight().entrance(0), accent = if (boss) Crimson else null, glow = true) {
-                        phase?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Gold, maxLines = 2) }
-                        val s0 = m.status
-                        if (s0 is DayStatus.Journey) Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-                            CountingText(s0.day, MaterialTheme.typography.displaySmall.copy(fontSize = 52.sp, lineHeight = 56.sp), Ink)
-                            Text(" / $total", style = MaterialTheme.typography.titleMedium, color = Muted, modifier = Modifier.padding(bottom = 8.dp))
-                        } else Text(floor, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 4.dp))
-                        Text(if (s0 is DayStatus.Journey) "Floor · ${friendlyDate(m.date)}" else friendlyDate(m.date), style = MaterialTheme.typography.bodySmall, color = Muted)
-                        Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
-                        // Gate days: the bar is the boss's health, draining as you clear its quests.
-                        if (boss) Text("Boss HP", style = MaterialTheme.typography.labelLarge, color = Crimson, modifier = Modifier.padding(bottom = 4.dp))
-                        Box(Modifier.fillMaxWidth().heightIn(min = if (boss) 12.dp else 8.dp).clip(RoundedCornerShape(Radius.Small)).background(Border).semantics { contentDescription = status }) {
-                            Box(Modifier.fillMaxWidth(if (boss) 1f - progress else progress).heightIn(min = if (boss) 12.dp else 8.dp).clip(RoundedCornerShape(Radius.Small))
-                                .background(if (boss) Crimson else Emerald))
+            val tilt = remember { Tilt() }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The one loud thing: the floor number carved on glass over a soft light; today's quests are gems that light up.
+                Box(Modifier.fullBleed(16.dp).fillMaxWidth().entrance(0)) {
+                    AmbientLight(Modifier.matchParentSize())
+                    val shape = ContinuousShape(Radius.Large)
+                    Column(Modifier.padding(16.dp).tilt(tilt).fillMaxWidth().glass(shape)
+                        .then(if (boss) Modifier.border(1.5.dp, Crimson, shape) else Modifier).padding(24.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                phase?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = if (boss) Crimson else Gold, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                                val s0 = m.status
+                                if (s0 is DayStatus.Journey) Row(verticalAlignment = Alignment.Bottom) {
+                                    CountingText(s0.day, Numeral.copy(fontSize = 56.sp, lineHeight = 64.sp), Ink)
+                                    Text(" / $total", style = Numeral.copy(fontSize = 20.sp), color = Muted, modifier = Modifier.padding(bottom = 16.dp))
+                                } else Text(floor, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
+                                Text(friendlyDate(m.date), style = MaterialTheme.typography.bodySmall, color = Muted)
+                            }
+                            Column(Modifier.depth(tilt, 2f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                LevelBadge(level, 56)
+                                Text(rankFor(level, titles), style = MaterialTheme.typography.labelMedium, color = Gold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                            }
                         }
-                        Text(status, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp), color = if (cleared) Emerald else Ink)
-                    }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Tile(Modifier.weight(1f).fillMaxWidth().entrance(1)) {
-                            LevelBadge(level, 44)
-                            Text(rankFor(level, titles), style = MaterialTheme.typography.titleSmall, color = Gold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
-                            CountingText(xpTotal, MaterialTheme.typography.labelMedium, Muted, format = { "${grouped(it)} XP" })
-                        }
-                        Tile(Modifier.weight(1f).fillMaxWidth().entrance(2), accent = if (doneToday && streak > 0) Ember.copy(alpha = 0.6f) else null) {
-                            Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = if (doneToday && streak > 0) Ember else Muted, modifier = Modifier.size(26.dp))
-                            CountingText(streak, MaterialTheme.typography.headlineSmall, if (doneToday) Ink else Muted, modifier = Modifier.padding(top = 4.dp))
-                            Text(if (streak > 0 && !doneToday) "tick a quest to keep it" else "day streak", style = MaterialTheme.typography.labelMedium, color = Muted)
-                        }
+                        Gems(counted.size, done, progress, boss, Modifier.padding(top = 16.dp).depth(tilt, 1f).semantics { contentDescription = "$done of ${counted.size} quests done" })
+                        Text(status, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp), color = if (cleared) Emerald else Ink)
                     }
                 }
-                dayNote?.let { Text(it, color = if (boss || attempt > 0) Crimson else Amber, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp).entrance(3)) }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val lit = doneToday && streak > 0
+                    Tile(Modifier.weight(1f).fillMaxHeight().entrance(1), accent = if (lit) Ember.copy(alpha = 0.6f) else null, radius = Radius.Medium) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = if (lit) Ember else Muted, modifier = Modifier.size(24.dp))
+                            CountingText(streak, Numeral.copy(fontSize = 28.sp), if (doneToday) Ink else Muted, modifier = Modifier.padding(start = 8.dp))
+                        }
+                        // Streak alive but nothing ticked yet today: it's at risk.
+                        Text(if (streak > 0 && !doneToday) "streak at risk" else "day streak", style = MaterialTheme.typography.labelMedium,
+                            color = if (streak > 0 && !doneToday) Amber else Muted)
+                    }
+                    Tile(Modifier.weight(1f).fillMaxHeight().entrance(2), radius = Radius.Medium, onClick = onFocus) {
+                        Icon(Icons.Filled.Shield, contentDescription = null, tint = Gold, modifier = Modifier.size(24.dp))
+                        Text("Focus", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "blocks apps" else "study timer", style = MaterialTheme.typography.labelMedium, color = Muted)
+                    }
+                }
+                dayNote?.let { Text(it, color = if (boss || attempt > 0) Crimson else Amber, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp).entrance(3)) }
                 m.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(horizontal = 4.dp)) }
                 // Camp mode: on a break, or about to be; otherwise a quiet way in.
                 pause?.let { p ->
@@ -199,21 +216,11 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SwigoPortrait(Res.drawable.swigo_sleepy, 56.dp, float = false)
                             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                Text(if (resting) "Resting at camp" else "Camp starts ${friendlyDate(LocalDate.parse(p.startDate))}", style = MaterialTheme.typography.titleMedium)
-                                Text("Until ${friendlyDate(LocalDate.parse(p.endDate))}. Later floors move back; your streak is safe.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Text(if (resting) "Resting at camp" else "Camp from ${friendlyDate(LocalDate.parse(p.startDate))}", style = MaterialTheme.typography.titleMedium)
+                                Text("Until ${friendlyDate(LocalDate.parse(p.endDate))} · streak safe", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                         }
-                        TextButton(onClick = onBreakCamp) { Text(if (resting) "Break camp, back to the dungeon" else "Cancel camp") }
-                    }
-                }
-                Tile(Modifier.fillMaxWidth().entrance(3), radius = Radius.Medium, onClick = onFocus) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Shield, contentDescription = null, tint = Gold, modifier = Modifier.size(28.dp))
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text("Seal the gates", style = MaterialTheme.typography.titleMedium)
-                            Text(if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Focus mode: block distracting apps while you study" else "Focus mode: a timed study block",
-                                style = MaterialTheme.typography.bodySmall, color = Muted)
-                        }
+                        TextButton(onClick = onBreakCamp) { Label(if (resting) "Break camp" else "Cancel camp") }
                     }
                 }
                 // Applications: the next deadline stays in sight every day (only when a tracker is imported).
@@ -223,26 +230,49 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
         item {
             // Day cleared: the middle level of feedback (quest = float, day = this banner, gate = full-screen moment).
             AnimatedVisibility(cleared, enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut() + slideOutVertically()) {
-                Card(shape = RoundedCornerShape(Radius.Medium), border = BorderStroke(1.dp, Emerald),
+                Card(shape = ContinuousShape(Radius.Medium), border = BorderStroke(1.dp, Emerald),
                     colors = CardDefaults.cardColors(containerColor = DoneSurface)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         SwigoPortrait(Res.drawable.swigo_proud, 64.dp, float = false)
                         Column(Modifier.padding(start = 8.dp)) {
                             Text("Floor cleared", style = MaterialTheme.typography.titleLarge, color = Emerald)
-                            Text("Day bonus +${ui.active.settings.scoring.dayCompleteBonus} XP lands when the day closes. The next floor opens tomorrow.",
-                                style = MaterialTheme.typography.bodySmall)
+                            Text("+${ui.active.settings.scoring.dayCompleteBonus} XP tonight · next floor tomorrow", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
             if (!cleared || m.status is DayStatus.Paused) Companion(beat, left.size, next?.task?.title)
-            if (pause == null && m.status is DayStatus.Journey) TextButton(onClick = { camp = true }) { Text("Need a break? Make camp") }
+            if (pause == null && m.status is DayStatus.Journey) TextButton(onClick = { camp = true }) { Label("Need a break? Make camp") }
             if (camp) CampDialog(canStartToday = !doneToday, maxDays = ui.active.settings.schedule.maxPauseDays, onDismiss = { camp = false }, onCamp = onCamp)
         }
         if (m.items.isEmpty()) item { Text("No quests on this floor. Enjoy the break.", Modifier.padding(vertical = 24.dp)) }
         itemsIndexed(ordered, key = { _, it -> it.instanceKey }) { i, item ->
             QuestCard(ui, item, featured = item === next, boss = m.dayType == "assessment", expanded = open == item.instanceKey,
                 onToggleOpen = { open = if (open == item.instanceKey) null else item.instanceKey }, onState, onCheck, Modifier.animateItem().entrance(4 + i))
+        }
+    }
+    Confetti(burst, Modifier.matchParentSize())
+    }
+}
+
+/**
+ * Today's required quests as gems that light up when done. On a boss gate they are the boss's health instead,
+ * going dark as you clear them. Too many to count at a glance: a bar.
+ */
+@Composable
+private fun Gems(total: Int, done: Int, progress: Float, boss: Boolean, modifier: Modifier) {
+    if (total == 0) return
+    val c = if (boss) Crimson else Emerald
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (boss) Text("Boss HP", style = MaterialTheme.typography.labelLarge, color = Crimson, modifier = Modifier.padding(end = 8.dp))
+        if (total > 10) Box(Modifier.weight(1f).height(8.dp).clip(ContinuousShape(Radius.Small)).background(Border)) {
+            Box(Modifier.fillMaxWidth(if (boss) 1f - progress else progress).height(8.dp).clip(ContinuousShape(Radius.Small)).background(c))
+        } else repeat(total) { i ->
+            val lit = if (boss) i >= done else i < done
+            val s by animateFloatAsState(if (lit) 1f else 0f, spring(dampingRatio = 0.4f, stiffness = 500f), label = "gem")
+            val gem = RoundedCornerShape(3.dp)
+            Box(Modifier.padding(end = 8.dp).size(16.dp).graphicsLayer { rotationZ = 45f }.border(2.dp, if (lit) c else Border, gem).padding(4.dp)
+                .graphicsLayer { scaleX = s; scaleY = s }.background(c, gem))
         }
     }
 }
@@ -269,13 +299,13 @@ private fun QuestCard(ui: TodayUi, item: MissionItem, featured: Boolean, boss: B
     val track = ui.active.roadmap.tracks.firstOrNull { it.id == t.track }?.title
     val accent = if (boss) Crimson else Gold
     Box(modifier) {
-        Card(Modifier.scale(scale), shape = RoundedCornerShape(Radius.Medium),
+        Card(Modifier.scale(scale), shape = ContinuousShape(Radius.Medium),
             border = BorderStroke(if (featured) 1.5.dp else 1.dp, when { featured -> accent; item.done -> Emerald.copy(alpha = 0.4f); else -> Border }),
             colors = CardDefaults.cardColors(containerColor = when { featured -> CardRaised; item.done -> Background; else -> Card })) {
-            Column(Modifier.fillMaxWidth().clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), onClick = onToggleOpen).padding(14.dp)) {
+            Column(Modifier.fillMaxWidth().clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), onClick = onToggleOpen).padding(16.dp)) {
                 // The encounter: what to conquer next, its objective and its reward, readable in seconds.
-                if (featured) Row(Modifier.padding(start = 60.dp, bottom = 2.dp)) {
-                    Text(if (boss) "Boss encounter" else "Next encounter", style = MaterialTheme.typography.titleSmall, color = accent)
+                if (featured) Row(Modifier.padding(start = 64.dp, bottom = 4.dp)) {
+                    Text(if (boss) "Boss" else "Next", style = MaterialTheme.typography.labelLarge, color = accent)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     QuestSeal(item.done, enabled = item.done || canComplete, locked = item.state == TaskState.LOCKED) {
@@ -283,28 +313,28 @@ private fun QuestCard(ui: TodayUi, item: MissionItem, featured: Boolean, boss: B
                         if (completing) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); burst++ }
                         onState(item, if (item.done) TaskState.AVAILABLE else TaskState.COMPLETED)
                     }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Text(t.title, style = if (featured) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                             textDecoration = if (item.done) TextDecoration.LineThrough else null,
                             color = if (item.done || item.state == TaskState.SKIPPED) Muted else Ink)
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                             Box(Modifier.size(8.dp).background(dot, CircleShape))
+                            // The track's dot and name, how long; anything unusual in a word or two. The lock shows on the seal.
                             val tags = listOfNotNull(
                                 track, duration(t.durationMinutes), "optional".takeIf { t.priority == "optional" },
-                                "left over from ${friendlyDate(ui.active.schedule.dateOf(item.originDay, ui.active.plan))}".takeIf { item.carryCount > 0 || item.state == TaskState.BACKLOG },
-                                "do the earlier quest first".takeIf { item.state == TaskState.LOCKED },
+                                "from ${shortDate(ui.active.schedule.dateOf(item.originDay, ui.active.plan))}".takeIf { item.carryCount > 0 || item.state == TaskState.BACKLOG },
                                 "skipped".takeIf { item.state == TaskState.SKIPPED },
                             )
-                            Text(tags.joinToString(" · "), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp),
-                                color = if (item.carryCount > 0) Amber else Muted)
+                            Text(tags.joinToString(" · "), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp),
+                                color = if (item.carryCount > 0) Amber else Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
-                    // Reward: prominent only on the encounter; quiet elsewhere.
-                    Text("+$reward XP", style = MaterialTheme.typography.labelLarge, color = when { featured -> accent; item.done -> Muted.copy(alpha = 0.6f); else -> Muted })
+                    // Reward only on the next quest: one number to chase, not one per line.
+                    if (featured) Text("+$reward XP", style = MaterialTheme.typography.labelLarge, color = accent)
                 }
                 if (featured && !expanded) t.instructions?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let {
                     Text(richText(it, Gold), style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 60.dp, top = 4.dp))
+                        modifier = Modifier.padding(start = 64.dp, top = 4.dp))
                 }
                 if (expanded) {
                     val links = t.resources.mapNotNull { r ->
@@ -318,7 +348,7 @@ private fun QuestCard(ui: TodayUi, item: MissionItem, featured: Boolean, boss: B
                 }
             }
         }
-        FloatingXp(burst, reward, Modifier.align(Alignment.TopEnd).padding(end = 18.dp))
+        FloatingXp(burst, reward, Modifier.align(Alignment.TopEnd).padding(end = 16.dp))
     }
 }
 
@@ -350,7 +380,7 @@ private fun FloatingXp(burst: Int, amount: Int, modifier: Modifier) {
     LaunchedEffect(burst) { run = true; delay(900); run = false }
     val y by animateFloatAsState(if (run) -60f else 0f, tween(900), label = "xpY")
     val a by animateFloatAsState(if (run) 0f else 1f, tween(900), label = "xpA")
-    if (run || a < 1f) Text("Cleared +$amount XP", style = MaterialTheme.typography.titleMedium, color = Gold,
+    if (run || a < 1f) Text("+$amount XP", style = MaterialTheme.typography.titleMedium, color = Gold,
         modifier = modifier.graphicsLayer { translationY = y; alpha = if (run) 1f - (-y / 60f) * 0.9f else 0f })
 }
 
@@ -386,8 +416,8 @@ private fun Details(item: MissionItem, checks: Set<String>, links: List<Pair<Str
             )
         }
         Row {
-            if (!item.done && item.state != TaskState.SKIPPED) TextButton(onClick = { onState(item, TaskState.SKIPPED) }) { Text("Skip") }
-            if (item.state == TaskState.SKIPPED) TextButton(onClick = { onState(item, TaskState.AVAILABLE) }) { Text("Unskip") }
+            if (!item.done && item.state != TaskState.SKIPPED) TextButton(onClick = { onState(item, TaskState.SKIPPED) }) { Label("Skip") }
+            if (item.state == TaskState.SKIPPED) TextButton(onClick = { onState(item, TaskState.AVAILABLE) }) { Label("Unskip") }
             Spacer(Modifier.width(8.dp))
         }
     }
@@ -402,7 +432,12 @@ private fun Companion(beat: Beat, left: Int, next: String?) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
         .clickable(onClickLabel = "Pat SWIGO") { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); patted++ }) {
         SwigoPortrait(if (patted > 0) Res.drawable.swigo_pat else beat.pose, 72.dp)
-        Text(if (patted > 0) "Ehehe~ more pats! Then quests, okay?" else companionLine(beat, left, next),
-            style = MaterialTheme.typography.bodyLarge, color = Ink, modifier = Modifier.padding(start = 8.dp).weight(1f))
+        // Her line sits in a speech bubble pointing back at her.
+        Box(Modifier.padding(start = 8.dp).weight(1f), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.size(16.dp).graphicsLayer { translationX = -6.dp.toPx(); rotationZ = 45f }.background(CardRaised, RoundedCornerShape(3.dp)))
+            Text(if (patted > 0) "Ehehe~ more pats! Then quests, okay?" else companionLine(beat, left, next),
+                style = MaterialTheme.typography.bodyMedium, color = Ink,
+                modifier = Modifier.fillMaxWidth().background(CardRaised, ContinuousShape(Radius.Medium)).padding(horizontal = 16.dp, vertical = 8.dp))
+        }
     }
 }

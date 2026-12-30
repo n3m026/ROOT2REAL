@@ -64,13 +64,13 @@ import kotlinx.datetime.LocalDate
 
 @Composable
 private fun Stat(label: String, value: String, note: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleSmall)
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
         }
         // Numbers in the body face: the carved display face is for places and moments, not data.
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), modifier = Modifier.padding(start = 12.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), modifier = Modifier.padding(start = 16.dp))
     }
     HorizontalDivider(color = Border)
 }
@@ -79,14 +79,14 @@ private fun Stat(label: String, value: String, note: String? = null) {
 private fun StatTile(label: String, value: String, note: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(Radius.Medium),
+        shape = ContinuousShape(Radius.Medium),
         border = BorderStroke(1.dp, Border),
         colors = CardDefaults.cardColors(containerColor = Card),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = Muted)
-            Text(value, style = MaterialTheme.typography.headlineSmall, color = Gold, modifier = Modifier.padding(top = 4.dp))
-            Text(note, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 2.dp))
+            Text(value, style = Numeral.copy(fontSize = 28.sp, lineHeight = 36.sp), color = Gold, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }
@@ -112,8 +112,8 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
     if (ui == null) return EmptyState(modifier, "No hero yet", "Your level and rank start when you add a roadmap.")
     val xpRows by repo.xpFlow().collectAsState(null)
     val dayRows by repo.daysFlow(ui.active.enrollment.id).collectAsState(null)
-    val xp = xpRows ?: return Box(modifier.fillMaxSize())
-    val days = dayRows ?: return Box(modifier.fillMaxSize())
+    val xp = xpRows ?: return SkeletonList(modifier)
+    val days = dayRows ?: return SkeletonList(modifier)
     val total = xp.sumOf { it.amount }
     val level = Xp.level(total)
     val titles = ui.active.settings.scoring.levelTitles
@@ -129,29 +129,29 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
             // Bento: the emblem is the big tile; streak and today's XP stack beside it; trophies run full width.
             val streakNow = Streaks.current(recs, freezes)
             val todayXp = xp.filter { it.logicalDate == today }.sumOf { it.amount }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile(Modifier.weight(1.4f).fillMaxHeight().entrance(0), glow = true) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         LevelBadge(level, 84)
                         Text(rankFor(level, titles), style = MaterialTheme.typography.headlineSmall, color = Gold, modifier = Modifier.padding(top = 8.dp), maxLines = 1)
                     }
-                    XpBar(total, Modifier.padding(top = 10.dp).fillMaxWidth())
+                    XpBar(total, Modifier.padding(top = 8.dp).fillMaxWidth())
                 }
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Tile(Modifier.weight(1f).fillMaxWidth().entrance(1), accent = if (doneToday && streakNow > 0) Ember.copy(alpha = 0.6f) else null) {
-                        CountingText(streakNow, MaterialTheme.typography.headlineMedium, if (doneToday) Ember else Muted)
+                        CountingText(streakNow, Numeral, if (doneToday) Ember else Muted)
                         Text("day streak", style = MaterialTheme.typography.labelMedium, color = Muted)
                         Text("best ${Streaks.longest(recs, freezes)}", style = MaterialTheme.typography.labelMedium, color = Muted)
                     }
                     Tile(Modifier.weight(1f).fillMaxWidth().entrance(2)) {
-                        CountingText(todayXp, MaterialTheme.typography.headlineMedium, Gold, format = { "+${grouped(it)}" })
+                        CountingText(todayXp, Numeral, Gold, format = { "+${grouped(it)}" })
                         Text("XP today", style = MaterialTheme.typography.labelMedium, color = Muted)
                     }
                 }
             }
             stats?.let { Box(Modifier.entrance(3)) { TrophyRow(it) { hall = true } } }
-            Text("You earn XP for finishing quests, answering practice questions and focusing. XP raises your level and rank. It shows effort, not skill.",
-                style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 10.dp))
+            Text("Quests, answers and focus earn XP. It measures effort, not skill.",
+                style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
             Text("The road of ranks", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
         }
         // Ranks as a road you scroll along, not a table: past ranks behind you, the next ones ahead.
@@ -174,7 +174,7 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
             }
         }
         item {
-            Text("Chronicle", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+            Text("Chronicle", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             if (xp.isEmpty()) Text("Your deeds will be written here.", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         // One line per day instead of one per answer: "Thu, Jan 28: 4 quests, 20 answers, floor cleared  +268 XP".
@@ -225,41 +225,40 @@ fun ProgressScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onReport: () ->
             val targetPct = if (requiredKeys.isEmpty()) 0 else requiredDone * 100 / requiredKeys.size
             val pct by animateIntAsState(targetPct, tween(500), label = "plan percentage")
             val planProgress by animateFloatAsState(targetPct / 100f, tween(600), label = "plan progress")
-            Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
                 Text("Expedition log", style = MaterialTheme.typography.headlineSmall)
-                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 12.dp)) {
-                    Text(if (pct < 10) percentLabel(requiredDone, requiredKeys.size) else "$pct%", style = MaterialTheme.typography.displaySmall, color = Gold)
-                    Text("of the plan done", style = MaterialTheme.typography.titleSmall, color = Muted, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
+                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 16.dp)) {
+                    Text(if (pct < 10) percentLabel(requiredDone, requiredKeys.size) else "$pct%", style = Numeral.copy(fontSize = 48.sp, lineHeight = 56.sp), color = Gold)
+                    Text("of the plan" + (dayNow?.let { " · floor $it/$n" } ?: ""), style = MaterialTheme.typography.titleSmall, color = Muted,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
                 }
                 LinearProgressIndicator(progress = { planProgress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Gold, trackColor = Border, drawStopIndicator = {})
-                Text("$requiredDone of ${requiredKeys.size} tasks${dayNow?.let { ", floor $it of $n" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = Muted,
-                    modifier = Modifier.padding(top = 6.dp))
             }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 maxItemsInEachRow = 2,
             ) {
-                StatTile("Quests done", grouped(requiredDone), "of ${grouped(requiredKeys.size)} required", Modifier.fillMaxWidth(0.48f))
+                StatTile("Quests done", grouped(requiredDone), "of ${grouped(requiredKeys.size)}", Modifier.fillMaxWidth(0.48f))
                 StatTile("Floors cleared", "${recs.count { it.result == DayResult.COMPLETE }}",
-                    "${recs.count { it.result == DayResult.PARTIAL }} partly done", Modifier.fillMaxWidth(0.48f))
-                StatTile("Training accuracy", if (first.isEmpty()) "—" else "${first.values.count { it.correct } * 100 / first.size}%",
-                    if (attempts.isEmpty()) "Try the Training tab" else "first answers", Modifier.fillMaxWidth(0.48f))
-                StatTile("Remembered", "$mastered / $totalCards", "questions well learned", Modifier.fillMaxWidth(0.48f))
+                    recs.count { it.result == DayResult.PARTIAL }.let { if (it > 0) "$it partly" else "" }, Modifier.fillMaxWidth(0.48f))
+                StatTile("Accuracy", if (first.isEmpty()) "—" else "${first.values.count { it.correct } * 100 / first.size}%",
+                    if (attempts.isEmpty()) "try Training" else "first try", Modifier.fillMaxWidth(0.48f))
+                StatTile("Remembered", "$mastered", "of $totalCards cards", Modifier.fillMaxWidth(0.48f))
             }
-            Tile(Modifier.fillMaxWidth().padding(top = 10.dp), radius = Radius.Medium, onClick = onReport) {
+            Tile(Modifier.fillMaxWidth().padding(top = 8.dp), radius = Radius.Medium, onClick = onReport) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SwigoPortrait(Res.drawable.swigo_proud, 48.dp, float = false)
                     Column(Modifier.padding(start = 8.dp)) {
                         Text("Week report", style = MaterialTheme.typography.titleMedium)
-                        Text("Your last seven days with SWIGO", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        Text("Your last 7 days", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                 }
             }
             // Streak records as on Hero: today counts once a quest is done, so "longest" never trails the live streak.
             ExpeditionChronicle(ui, days, attempts, ui.active.streakRecords(days, ui.mission.items.any { it.done }))
-            TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "More details") }
+            TextButton(onClick = { details = !details }) { Label(if (details) "Hide details" else "More details") }
             AnimatedVisibility(
                 visible = details,
                 enter = fadeIn(tween(180)) + expandVertically(tween(240)),
@@ -303,7 +302,7 @@ private fun ExpeditionChronicle(ui: TodayUi, days: List<io.github.luffy016.roott
         accNow = acc(w0, today.plusDays(1)), accPrev = acc(w1, w0),
         trophies = ACHIEVEMENTS.count { a -> prefs.getString("achDate:${a.id}", null)?.let { within(it, w0, today.plusDays(1)) } == true },
     )
-    Tile(Modifier.fillMaxWidth().padding(top = 10.dp), radius = Radius.Medium) {
+    Tile(Modifier.fillMaxWidth().padding(top = 8.dp), radius = Radius.Medium) {
         Text("This week", style = MaterialTheme.typography.titleSmall, color = Gold)
         Text(story, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
     }

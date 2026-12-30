@@ -101,8 +101,8 @@ fun SwigoTour(step: Int, modifier: Modifier, onTab: (Tab) -> Unit, onStep: (Int)
 
     Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Background.copy(alpha = 0.92f)))), contentAlignment = Alignment.BottomCenter) {
         Card(
-            Modifier.fillMaxWidth().padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { shown = stop.text.length },
-            shape = RoundedCornerShape(Radius.Large), border = BorderStroke(1.dp, Gold.copy(alpha = 0.6f)),
+            Modifier.fillMaxWidth().padding(16.dp).clickable(remember { MutableInteractionSource() }, null) { shown = stop.text.length },
+            shape = ContinuousShape(Radius.Large), border = BorderStroke(1.dp, Gold.copy(alpha = 0.6f)),
             colors = CardDefaults.cardColors(containerColor = CardRaised),
         ) {
             Column(Modifier.padding(16.dp)) {
@@ -124,8 +124,8 @@ fun SwigoTour(step: Int, modifier: Modifier, onTab: (Tab) -> Unit, onStep: (Int)
                 if (stop.widgetButton) OutlinedButton(onClick = { io.github.luffy016.roottoreal.Env.platform.pinWidget() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text("Add SWIGO to my home screen")
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!last) TextButton(onClick = onDone) { Text("Skip tour") }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!last) TextButton(onClick = onDone) { Label("Skip tour") }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
                         STOPS.indices.forEach { i ->
                             Box(Modifier.padding(2.dp).size(if (i == step) 8.dp else 6.dp).background(if (i == step) Gold else Border, CircleShape))

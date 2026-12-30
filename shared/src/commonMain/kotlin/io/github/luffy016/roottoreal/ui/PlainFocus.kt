@@ -56,6 +56,6 @@ fun PlainFocusScreen(modifier: Modifier, onClose: () -> Unit) {
                 Button(onClick = { now = nowMs(); endsAt = now + minutes * 60_000L }) { Text("Start") }
             }
         }
-        OutlinedButton(onClick = onClose) { Text(if (running) "Stop" else "Close") }
+        OutlinedButton(onClick = onClose) { Label(if (running) "Stop" else "Close") }
     }
 }

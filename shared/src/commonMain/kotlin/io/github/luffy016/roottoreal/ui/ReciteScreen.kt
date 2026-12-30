@@ -65,7 +65,7 @@ fun ReciteScreen(vm: AppViewModel, ui: ReciteUi?, hasRoadmap: Boolean, ready: In
     var now by remember { mutableStateOf(nowMs()) }
     if (ui.endsAt != null) androidx.compose.runtime.LaunchedEffect(ui.endsAt) { while (nowMs() < ui.endsAt) { kotlinx.coroutines.delay(250); now = nowMs() }; now = nowMs() }
     if (ui.endsAt != null && now >= ui.endsAt) return EmptyState(modifier, "Time!", "Speed round: ${ui.correct} right out of ${ui.answered}. ${if (ui.correct >= 15) "Sugoi, Boss!" else "Again tomorrow, faster."}") {
-        OutlinedButton(onClick = vm::endRecite, Modifier.padding(top = 16.dp)) { Text("Close") }
+        OutlinedButton(onClick = vm::endRecite, Modifier.padding(top = 16.dp)) { Label("Close") }
     }
     val card = ui.card
     if (card == null) return TrainingDone(vm, ui, modifier)
@@ -76,7 +76,7 @@ fun ReciteScreen(vm: AppViewModel, ui: ReciteUi?, hasRoadmap: Boolean, ready: In
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160))) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
     }) { u ->
     val c = u.card ?: return@AnimatedContent
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (u.endsAt != null) {
             val left = ((u.endsAt - now) / 1000).coerceAtLeast(0)
             LinearProgressIndicator(progress = { left / 60f }, modifier = Modifier.fillMaxWidth(), color = if (left <= 10) Crimson else Gold)
@@ -90,7 +90,7 @@ fun ReciteScreen(vm: AppViewModel, ui: ReciteUi?, hasRoadmap: Boolean, ready: In
             // Clear verdict with SWIGO's face, the right answer when it was wrong, and the why.
             val good = fb.correct || fb.overridden
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
-                .background((if (good) Emerald else Crimson).copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(Radius.Medium)).padding(10.dp)) {
+                .background((if (good) Emerald else Crimson).copy(alpha = 0.12f), ContinuousShape(Radius.Medium)).padding(8.dp)) {
                 SwigoPortrait(if (good) Res.drawable.swigo_happy else Res.drawable.swigo_disappointed, 56.dp, float = false)
                 Column(Modifier.padding(start = 8.dp).weight(1f)) {
                     Text(when { fb.correct -> "Correct!"; fb.overridden -> "OK, counted as correct"; else -> "Not quite" },
@@ -101,11 +101,11 @@ fun ReciteScreen(vm: AppViewModel, ui: ReciteUi?, hasRoadmap: Boolean, ready: In
             }
             fb.explanation?.let { Text(richText(it, Gold), style = MaterialTheme.typography.bodyMedium) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = vm::next) { Text("Next") }
-                if (fb.overridable) TextButton(onClick = vm::overrideLast) { Text("My answer was right") }
+                Button(onClick = vm::next) { Label("Next") }
+                if (fb.overridable) TextButton(onClick = vm::overrideLast) { Label("My answer was right") }
             }
         }
-        TextButton(onClick = vm::endRecite) { Text("End session") }
+        TextButton(onClick = vm::endRecite) { Label("End session") }
     }
     }
 }
@@ -120,7 +120,7 @@ private fun Input(vm: AppViewModel, card: Card) {
             val submit = { if (text.isNotBlank()) vm.answer(Response.Text(text), text) }
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Your answer") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }))
-            Button(onClick = submit) { Text("Check") }
+            Button(onClick = submit) { Label("Check") }
         }
         "cloze" -> {
             val ids = a["blanks"]!!.jsonObject.keys.toList()
@@ -139,7 +139,7 @@ private fun Input(vm: AppViewModel, card: Card) {
             }
             Button(onClick = { vm.answer(Response.Choices(chosen.toSet()), chosen.joinToString()) }, enabled = chosen.isNotEmpty()) { Text("Check") }
         }
-        "truefalse" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        "truefalse" -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(onClick = { vm.answer(Response.Bool(true), "true") }) { Text("True") }
             Button(onClick = { vm.answer(Response.Bool(false), "false") }) { Text("False") }
         }
@@ -149,7 +149,7 @@ private fun Input(vm: AppViewModel, card: Card) {
             val pairs = remember { mutableStateMapOf<String, String>() }
             lefts.forEach { l ->
                 Text(l, style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     rights.forEach { r -> FilterChip(selected = pairs[l] == r, onClick = { pairs[l] = r }, label = { Text(r) }) }
                 }
             }
@@ -159,7 +159,7 @@ private fun Input(vm: AppViewModel, card: Card) {
             val items = remember(card.key) { a["items"]!!.jsonArray.map { it.jsonPrimitive.content }.shuffled().toMutableStateList() }
             items.forEachIndexed { i, s ->
                 Row {
-                    Text("${i + 1}. $s", Modifier.weight(1f).padding(top = 12.dp))
+                    Text("${i + 1}. $s", Modifier.weight(1f).padding(top = 16.dp))
                     TextButton(onClick = { if (i > 0) items.add(i - 1, items.removeAt(i)) }, enabled = i > 0) { Text("Up") }
                     TextButton(onClick = { if (i < items.lastIndex) items.add(i + 1, items.removeAt(i)) }, enabled = i < items.lastIndex) { Text("Down") }
                 }
@@ -171,7 +171,7 @@ private fun Input(vm: AppViewModel, card: Card) {
             if (!shown) Button(onClick = { shown = true }) { Text("Show answer") } else {
                 Text(a["text"]!!.jsonPrimitive.content, style = MaterialTheme.typography.titleMedium)
                 Text("How well did you remember it?", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(Grade.AGAIN to "Forgot", Grade.HARD to "Hard", Grade.GOOD to "Got it", Grade.EASY to "Easy").forEach { (g, l) ->
                         OutlinedButton(onClick = { vm.grade(g) }) { Text(l) }
                     }
@@ -189,13 +189,13 @@ private fun <T> List<T>.toMutableStateList() = mutableStateListOf<T>().also { it
 private fun TrainingStart(modifier: Modifier, ready: Int, onStart: () -> Unit, onWeak: () -> Unit, onSpeed: () -> Unit) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         SwigoPortrait(if (ready > 0) Res.drawable.swigo_focused else Res.drawable.swigo_proud, 140.dp)
-        Text(if (ready > 0) "$ready questions ready" else "All caught up", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
+        Text(if (ready > 0) "$ready questions ready" else "All caught up", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
         Text(if (ready > 0) "About ${maxOf(1, (ready * 15 + 59) / 60)} min. The ones you miss come back sooner, the ones you know come back later."
             else "New questions unlock as you reach the floors that teach them.",
             style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        if (ready > 0) Button(onClick = onStart, Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text("Start training") }
+        if (ready > 0) Button(onClick = onStart, Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 52.dp)) { Label("Start training") }
         // Extra drills: practice only, they never move your review schedule.
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile(Modifier.weight(1f), radius = Radius.Medium, onClick = onWeak) {
                 Text("Weak cards", style = MaterialTheme.typography.titleSmall); Text("the ones you miss most", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
@@ -210,7 +210,7 @@ private fun TrainingStart(modifier: Modifier, ready: Int, onStart: () -> Unit, o
 @Composable
 private fun TrainingDone(vm: AppViewModel, ui: io.github.luffy016.roottoreal.ReciteUi, modifier: Modifier) {
     if (ui.answered == 0) return EmptyState(modifier, "All caught up", "No questions are due right now.") {
-        OutlinedButton(onClick = vm::endRecite, Modifier.padding(top = 16.dp)) { Text("Close") }
+        OutlinedButton(onClick = vm::endRecite, Modifier.padding(top = 16.dp)) { Label("Close") }
     }
     val pct = ui.correct * 100 / ui.answered
     val e = vm.today.collectAsState().value?.active?.enrollment?.id
@@ -222,12 +222,12 @@ private fun TrainingDone(vm: AppViewModel, ui: io.github.luffy016.roottoreal.Rec
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         SwigoPortrait(if (pct >= 80) Res.drawable.swigo_celebrating else if (pct >= 50) Res.drawable.swigo_proud
             else Res.drawable.swigo_focused, 140.dp)
-        Text(if (pct >= 80) "Training done. Sugoi!" else "Training done", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
+        Text(if (pct >= 80) "Training done. Sugoi!" else "Training done", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
         CountingText(pct, MaterialTheme.typography.displaySmall, Gold, format = { "$it%" })
         Text("${ui.correct} of ${ui.answered} right" + (usual?.let { u -> when { pct > u -> ", above your usual $u%"; pct < u -> ", your usual is $u%"; else -> ", right on your usual" } } ?: ""),
             style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text("Missed ones come back sooner; the ones you knew come back later.", style = MaterialTheme.typography.bodySmall, color = Muted,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        Button(onClick = vm::endRecite, Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text("Done") }
+        Button(onClick = vm::endRecite, Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 52.dp)) { Label("Done") }
     }
 }

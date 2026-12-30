@@ -108,7 +108,7 @@ fun rememberFileActions(vm: AppViewModel): FileActions {
 /** First run: what the app does, in three steps. */
 @Composable
 fun Welcome(modifier: Modifier, files: FileActions) {
-    Column(modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Welcome to ROOT//TO//REAL", style = MaterialTheme.typography.headlineSmall)
         Text("Turn a study plan into a simple daily to-do list.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         listOf(
@@ -116,9 +116,9 @@ fun Welcome(modifier: Modifier, files: FileActions) {
             "2. Do today's tasks" to "Each day shows only what's due today. Tick tasks off as you go.",
             "3. Practise and focus" to "Answer a few quick cards a day, and block distracting apps while you study.",
         ).forEach { (t, b) -> Column { Text(t, style = MaterialTheme.typography.titleMedium); Text(b, style = MaterialTheme.typography.bodyMedium) } }
-        Button(onClick = files.paste, Modifier.fillMaxWidth()) { Text("Paste roadmap from AI chat") }
-        OutlinedButton(onClick = files.import, Modifier.fillMaxWidth()) { Text("Choose roadmap file(s)") }
-        OutlinedButton(onClick = files.restore, Modifier.fillMaxWidth()) { Text("Restore a backup") }
+        Button(onClick = files.paste, Modifier.fillMaxWidth()) { Label("Paste roadmap from AI chat") }
+        OutlinedButton(onClick = files.import, Modifier.fillMaxWidth()) { Label("Choose roadmap file(s)") }
+        OutlinedButton(onClick = files.restore, Modifier.fillMaxWidth()) { Label("Restore a backup") }
     }
 }
 
@@ -131,8 +131,8 @@ private fun Findings(findings: List<Finding>, modifier: Modifier, onBack: () -> 
             Text("This file can't be added yet", style = MaterialTheme.typography.titleLarge)
             Text("We found ${findings.count { it.severity == Severity.ERROR }} problem(s) in it. If an AI tool or someone else made the file, copy the report below and send it back to them. It explains exactly what to fix.")
             Button(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(report(findings))) }) { Text("Copy report") }
-            onPasteMore?.let { OutlinedButton(onClick = it) { Text("Paste the next AI reply") } }
-            OutlinedButton(onClick = onBack) { Text("Back") }
+            onPasteMore?.let { OutlinedButton(onClick = it) { Label("Paste the next AI reply") } }
+            OutlinedButton(onClick = onBack) { Label("Back") }
         }
         items(findings) { f ->
             Column {
@@ -159,7 +159,7 @@ private fun Preview(p: ImportUi.Preview, modifier: Modifier, onCancel: () -> Uni
     val today = Schedule.logicalDate(io.github.luffy016.roottoreal.data.SimClock.now(), systemZone(), LocalTime.parse(r.settings?.profile?.dayStartsAt ?: "04:00"))
     val suggested = r.settings?.profile?.startDate?.let(LocalDate::parse)
     val tasks = r.days.sumOf { it.tasks.size }
-    LazyColumn(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyColumn(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(meta.title, style = MaterialTheme.typography.headlineSmall)
             meta.subtitle?.let { Text(it) }
@@ -168,7 +168,7 @@ private fun Preview(p: ImportUi.Preview, modifier: Modifier, onCancel: () -> Uni
             meta.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 6, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             onPasteMore?.let {
                 Text("Did the AI send more days in another reply? Copy it and add it here.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                OutlinedButton(onClick = it, Modifier.fillMaxWidth()) { Text("Paste the next AI reply") }
+                OutlinedButton(onClick = it, Modifier.fillMaxWidth()) { Label("Paste the next AI reply") }
             }
         }
         if (p.warnings.isNotEmpty()) item { Text("${p.warnings.size} warning(s)", color = Amber) }
@@ -190,7 +190,7 @@ private fun Preview(p: ImportUi.Preview, modifier: Modifier, onCancel: () -> Uni
                     OutlinedButton(onClick = { onUpdate(true) }, Modifier.fillMaxWidth()) { Text("Update, reopen them") }
                 }
             }
-            item { Text("Or start fresh as a new run (old progress stays in history):", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
+            item { Text("Or start fresh as a new run (old progress stays in history):", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 16.dp)) }
         }
         item {
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -204,7 +204,7 @@ private fun Preview(p: ImportUi.Preview, modifier: Modifier, onCancel: () -> Uni
                 Button(onClick = { onActivate(suggested, 1) }, Modifier.fillMaxWidth()) { Text("Start on $suggested") }
             }
             OutlinedButton(onClick = { onActivate(today, 1) }, Modifier.fillMaxWidth()) { Text("Start at day 1 today") }
-            OutlinedButton(onClick = onCancel, Modifier.fillMaxWidth()) { Text("Cancel") }
+            OutlinedButton(onClick = onCancel, Modifier.fillMaxWidth()) { Label("Cancel") }
         }
     }
 }
@@ -228,7 +228,7 @@ internal fun FloorList(vm: AppViewModel, ui: TodayUi, range: IntRange, modifier:
             val day = byDay[d]
             val phase = r.phases.firstOrNull { d in it.fromDay..it.toDay }
             if (phase != null && phase.fromDay == d && d != range.first) Text(phase.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Gold,
-                modifier = Modifier.padding(start = 52.dp, top = 18.dp, bottom = 6.dp))
+                modifier = Modifier.padding(start = 56.dp, top = 16.dp, bottom = 8.dp))
             val date = ui.active.schedule.dateOf(d, ui.active.plan)
             val gate = day?.type == "assessment"
             val res = result[d]
@@ -245,7 +245,7 @@ internal fun FloorList(vm: AppViewModel, ui: TodayUi, range: IntRange, modifier:
                 // Path column: line through every floor, with a node per floor.
                 Box(Modifier.width(40.dp).heightIn(min = 64.dp), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.width(2.dp).fillMaxHeight().background(Border))
-                    Box(Modifier.padding(top = 14.dp).size(if (d == current) 26.dp else 20.dp)
+                    Box(Modifier.padding(top = 16.dp).size(if (d == current) 26.dp else 20.dp)
                         // Glow read in the draw phase only, so the list item isn't recomposed every frame.
                         .drawBehind { drawCircle(if (d == current) Gold.copy(alpha = glow.value) else Card) }
                         .border(2.dp, nodeColor, androidx.compose.foundation.shape.CircleShape),
@@ -256,8 +256,8 @@ internal fun FloorList(vm: AppViewModel, ui: TodayUi, range: IntRange, modifier:
                         }
                     }
                 }
-                Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp)
-                    .then(if (d == current) Modifier.background(CardRaised, androidx.compose.foundation.shape.RoundedCornerShape(Radius.Medium)).border(1.dp, Gold, androidx.compose.foundation.shape.RoundedCornerShape(Radius.Medium)).padding(12.dp) else Modifier)) {
+                Column(Modifier.weight(1f).padding(start = 16.dp, top = 8.dp, bottom = 8.dp)
+                    .then(if (d == current) Modifier.background(CardRaised, ContinuousShape(Radius.Medium)).border(1.dp, Gold, ContinuousShape(Radius.Medium)).padding(16.dp) else Modifier)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Floor $d · ${friendlyDate(date)}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
                             color = if (d == current) Gold else Ink)

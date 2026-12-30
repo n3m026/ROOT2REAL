@@ -171,14 +171,14 @@ fun TrophyHall(s: GameStats, modifier: Modifier, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     var shown by remember { mutableStateOf<Achievement?>(null) }
     val got = ACHIEVEMENTS.count { it.unlocked(s) }
-    LazyVerticalGrid(GridCells.Adaptive(minSize = 104.dp), modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(minSize = 104.dp), modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Trophy hall", style = MaterialTheme.typography.headlineSmall)
                     Text("$got of ${ACHIEVEMENTS.size} achievements unlocked", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
-                TextButton(onClick = onClose) { Text("Close") }
+                TextButton(onClick = onClose) { Label("Close") }
             }
         }
         items(ACHIEVEMENTS, key = { it.id }) { a ->
@@ -186,7 +186,7 @@ fun TrophyHall(s: GameStats, modifier: Modifier, onClose: () -> Unit) {
             Column(Modifier.clickable { shown = a }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Badge(a, s)
                 Text(a.title, style = MaterialTheme.typography.labelLarge, color = if (on) Ink else Muted, textAlign = TextAlign.Center,
-                    maxLines = 2, modifier = Modifier.padding(top = 6.dp))
+                    maxLines = 2, modifier = Modifier.padding(top = 8.dp))
                 if (!on) LinearProgressIndicator(progress = { a.value(s).toFloat() / a.target(s) }, Modifier.padding(top = 4.dp).size(56.dp, 4.dp),
                     color = Gold, trackColor = Border, drawStopIndicator = {})
             }
@@ -204,13 +204,13 @@ fun TrophyHall(s: GameStats, modifier: Modifier, onClose: () -> Unit) {
 @Composable
 fun TrophyRow(s: GameStats, onOpen: () -> Unit) {
     val got = ACHIEVEMENTS.filter { it.unlocked(s) }
-    Card(Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = onOpen), shape = RoundedCornerShape(Radius.Medium), border = BorderStroke(1.dp, Border)) {
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp).clickable(onClick = onOpen), shape = ContinuousShape(Radius.Medium), border = BorderStroke(1.dp, Border)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Trophy hall", style = MaterialTheme.typography.titleSmall, color = Gold)
                 Text("${got.size} of ${ACHIEVEMENTS.size} unlocked", style = MaterialTheme.typography.titleMedium)
             }
-            got.takeLast(3).forEach { Box(Modifier.padding(start = 6.dp)) { Badge(it, s, 40) } }
+            got.takeLast(3).forEach { Box(Modifier.padding(start = 8.dp)) { Badge(it, s, 40) } }
         }
     }
 }
@@ -289,13 +289,13 @@ fun GameOverlays(repo: Repo, ui: TodayUi) {
         delay(3200); visible = false; delay(400)
         seen = seen.orEmpty() + next.id; prefs.edit().putStringSet("ach", seen).apply()
     }
-    Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(visible && next != null, enter = slideInVertically { -it * 2 }, exit = slideOutVertically { -it * 2 } + fadeOut()) {
             next?.let { a ->
-                Card(shape = RoundedCornerShape(Radius.Large), border = BorderStroke(1.dp, Gold), colors = CardDefaults.cardColors(containerColor = CardRaised)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Card(shape = ContinuousShape(Radius.Large), border = BorderStroke(1.dp, Gold), colors = CardDefaults.cardColors(containerColor = CardRaised)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         SwigoPortrait(Res.drawable.swigo_proud, 48.dp, float = false)
-                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                             Text("Achievement unlocked", style = MaterialTheme.typography.labelLarge, color = Gold)
                             Text(a.title, style = MaterialTheme.typography.titleMedium)
                             Text(a.desc, style = MaterialTheme.typography.bodySmall, color = Muted)

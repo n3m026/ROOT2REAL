@@ -40,6 +40,10 @@ private val FRIENDLY = kotlinx.datetime.LocalDate.Format {
 }
 fun friendlyDate(d: kotlinx.datetime.LocalDate): String = d.format(FRIENDLY)
 
+/** "Jan 16": month and day only, for lists where the weekday and year add nothing. */
+fun shortDate(d: kotlinx.datetime.LocalDate): String =
+    "${d.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} ${d.day}"
+
 /** "#RRGGBB" or "#AARRGGBB" from a roadmap file; null if it isn't one. */
 fun hexColor(s: String): androidx.compose.ui.graphics.Color? {
     val h = s.removePrefix("#")

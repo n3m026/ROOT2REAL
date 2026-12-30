@@ -50,9 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.luffy016.roottoreal.data.Repo
 import io.github.luffy016.roottoreal.ui.AppMode
+import io.github.luffy016.roottoreal.ui.Label
 import io.github.luffy016.roottoreal.ui.ChampionshipScreen
 import io.github.luffy016.roottoreal.ui.ModeChooser
 import io.github.luffy016.roottoreal.ui.GameOverlays
@@ -136,8 +139,8 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                 onDismissRequest = vm::cancelRestore,
                 title = { Text("Replace all data?") },
                 text = { Text("This replaces everything on this device with the backup from $date: ${a.days.size} closed days, ${a.attempts.size} answers, ${a.xp.sumOf { it.amount }} XP. Your current data is copied to a safety backup first.") },
-                confirmButton = { TextButton(onClick = vm::confirmRestore) { Text("Replace") } },
-                dismissButton = { TextButton(onClick = vm::cancelRestore) { Text("Cancel") } },
+                confirmButton = { TextButton(onClick = vm::confirmRestore) { Label("Replace") } },
+                dismissButton = { TextButton(onClick = vm::cancelRestore) { Label("Cancel") } },
             )
         }
         // What the app is for (roadmap, applications or both): asked once on a fresh install; existing installs keep both.
@@ -154,7 +157,12 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         else if (apply && AppMode.apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize()) { apply = false }
         else Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
             if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("ROOT//TO//REAL", style = MaterialTheme.typography.titleLarge, color = Gold, modifier = Modifier.weight(1f))
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    listOf("ROOT", "TO", "REAL").forEachIndexed { i, w ->
+                        if (i > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = io.github.luffy016.roottoreal.ui.Muted.copy(alpha = 0.6f))) { append("//") }
+                        append(w)
+                    }
+                }, style = io.github.luffy016.roottoreal.ui.Numeral.copy(fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = 1.sp), color = Gold, modifier = Modifier.weight(1f))
                 if (AppMode.apply) IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
                 IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
                 IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }

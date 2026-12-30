@@ -174,6 +174,10 @@ private fun t(family: FontFamily, size: Int, weight: Int, line: Int, track: Doub
     )
 }
 
+/** Big numbers wear the carved face in every look: the app's signature. Small numbers stay in the body face. */
+val Numeral: TextStyle @Composable get() = TextStyle(fontFamily = carvedFamily(), fontWeight = FontWeight(700), fontSize = 32.sp, lineHeight = 40.sp,
+    fontFeatureSettings = "tnum, lnum")
+
 /** Numbers (day counters, timers, points) use tabular monospace digits so they don't jitter. */
 val DataStyle = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFeatureSettings = "tnum, zero")
 

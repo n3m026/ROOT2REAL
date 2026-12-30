@@ -125,7 +125,7 @@ internal fun LazyListScope.uniList(t: Tracker, today: LocalDate, query: String, 
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Text(u.university, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (u.program.isNotBlank()) Text(u.program, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Deadline: ${day(u.hardDeadline)}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                    Text("Due ${io.github.luffy016.roottoreal.ui.shortDate(u.hardDeadline)}", style = MaterialTheme.typography.labelSmall, color = Muted)
                 }
                 Chip(label(u.status), appColor(u.status))
             }

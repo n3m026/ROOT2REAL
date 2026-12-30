@@ -95,8 +95,8 @@ fun XpBar(total: Int, modifier: Modifier = Modifier) {
     val target = (total - from).toFloat() / (to - from)
     val p by animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "xp")
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(Radius.Small)).background(Border)) {
-            Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(Radius.Small))
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(ContinuousShape(Radius.Small)).background(Border)) {
+            Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).height(10.dp).clip(ContinuousShape(Radius.Small))
                 .background(Brush.horizontalGradient(listOf(Ember, Gold))))
         }
         Text("${grouped(total)} XP · ${grouped(to - total)} to level ${level + 1}", style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.padding(top = 4.dp))
@@ -120,13 +120,13 @@ fun StreakFlame(days: Int, lit: Boolean = true) {
 @Composable
 fun HeroBanner(total: Int, streak: Int, titles: List<String>, lit: Boolean = true) {
     val level = Xp.level(total)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         LevelBadge(level)
         Column(Modifier.weight(1f)) {
             // Stacked, not side by side: long rank names wrapped mid-word next to the streak.
             Text(rankFor(level, titles), style = MaterialTheme.typography.titleLarge, color = Gold, maxLines = 1)
             StreakFlame(streak, lit)
-            XpBar(total, Modifier.padding(top = 6.dp))
+            XpBar(total, Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -164,7 +164,7 @@ fun MomentScreen(title: String, pose: org.jetbrains.compose.resources.DrawableRe
                 SwigoPortrait(pose, 150.dp)
                 Text(title, style = MaterialTheme.typography.displaySmall, color = accent, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 content { pop.value }
-                Button(onClick = onDone, modifier = Modifier.padding(top = 28.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(button) }
+                Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(button) }
             }
         }
     }
@@ -172,10 +172,10 @@ fun MomentScreen(title: String, pose: org.jetbrains.compose.resources.DrawableRe
 
 @Composable
 fun LevelUpScreen(level: Int, rank: String, newRank: Boolean, onDone: () -> Unit) = MomentScreen("Level up", Res.drawable.swigo_celebrating, onDone) { pop ->
-    Box(Modifier.padding(vertical = 20.dp).graphicsLayer { scaleX = pop(); scaleY = pop() }) { LevelBadge(level, 120) }
+    Box(Modifier.padding(vertical = 24.dp).graphicsLayer { scaleX = pop(); scaleY = pop() }) { LevelBadge(level, 120) }
     Text(if (newRank) "New rank: $rank" else rank, style = MaterialTheme.typography.headlineMedium, color = if (newRank) Emerald else Ink, textAlign = TextAlign.Center)
     Text("Every quest you clear makes you stronger. Keep climbing.", style = MaterialTheme.typography.bodyMedium, color = Muted,
-        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
 }
 
 /** A boss gate conquered: the biggest moment on the road, after level-ups. */

@@ -2,13 +2,6 @@
 
 package io.github.luffy016.roottoreal.apply
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -44,25 +35,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.luffy016.apply.Tracker
-import io.github.luffy016.apply.daysBetween
 import io.github.luffy016.roottoreal.Env
 import io.github.luffy016.roottoreal.store
 import io.github.luffy016.roottoreal.ui.Card
@@ -73,11 +62,6 @@ import io.github.luffy016.roottoreal.ui.Muted
 import io.github.luffy016.roottoreal.ui.Numeral
 import io.github.luffy016.roottoreal.ui.Radius
 import io.github.luffy016.roottoreal.ui.Tile
-import io.github.luffy016.roottoreal.ui.Tilt
-import io.github.luffy016.roottoreal.ui.fullBleed
-import io.github.luffy016.roottoreal.ui.glass
-import io.github.luffy016.roottoreal.ui.rememberReducedMotion
-import io.github.luffy016.roottoreal.ui.tilt
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.compressImage
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -86,7 +70,6 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -149,102 +132,44 @@ private fun ownBitmap(id: String): ImageBitmap? = produceState<ImageBitmap?>(nul
 
 /** One picture: a bundled country photo or the user's own, cropped to fill. */
 @Composable
-private fun DreamImage(key: String, modifier: Modifier) {
+internal fun DreamImage(key: String, modifier: Modifier) {
     if (key.startsWith("o:")) ownBitmap(key.removePrefix("o:"))?.let { Image(it, null, modifier, contentScale = ContentScale.Crop) }
         ?: Box(modifier.background(Card))
     else DESTINATIONS.firstOrNull { it.code == key.removePrefix("c:") }?.let { Image(painterResource(it.photo), null, modifier, alignment = androidx.compose.ui.BiasAlignment(it.focus, 0f), contentScale = ContentScale.Crop) }
 }
 
-private fun leadKey(t: Tracker?): String = Dream.lead?.takeIf { k ->
+internal fun leadKey(t: Tracker?): String = Dream.lead?.takeIf { k ->
     k.startsWith("c:") && Dream.chosen(t).any { "c:${it.code}" == k } || k.startsWith("o:") && Dream.own.any { "o:${it.id}" == k }
 } ?: "c:${Dream.chosen(t).first().code}"
 
-/** "274 days to go" until the semester starts, if the profile has the date. */
-private fun countdown(t: Tracker?, today: LocalDate): String? = t?.profile?.semesterStart?.let { d ->
-    val n = daysBetween(today, d)
-    when { n > 1 -> "$n days to go"; n == 1 -> "Tomorrow"; n == 0 -> "Today"; else -> "You made it" }
-}
-
-/** Home: a strip of the dream, every day, one tap from the board. */
-@Composable
-internal fun DreamStrip(t: Tracker, today: LocalDate, onOpen: () -> Unit) {
-    val key = leadKey(t)
-    val shape = ContinuousShape(Radius.Large)
-    Box(Modifier.fillMaxWidth().height(144.dp).clip(shape).clickable(onClickLabel = "Open the dream board", onClick = onOpen)) {
-        DreamImage(key, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent))))
-        Column(Modifier.align(Alignment.CenterStart).padding(24.dp)) {
-            Text(captionOf(key), style = Numeral.copy(fontSize = 28.sp, lineHeight = 32.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(countdown(t, today) ?: "Your dream board", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
-        }
-    }
-}
-
-private fun captionOf(key: String): String =
+internal fun captionOf(key: String): String =
     if (key.startsWith("o:")) Dream.own.firstOrNull { "o:${it.id}" == key }?.caption?.ifBlank { null } ?: "My dream"
     else DESTINATIONS.firstOrNull { "c:${it.code}" == key }?.country.orEmpty()
 
 /**
- * The dream board: the lead picture edge to edge (slowly drifting, tilting under the finger), the countdown to the
- * semester, the user's own "why", their countries and their own pictures. Tap any picture to make it lead.
+ * Editing the dream board: the user's own "why", their countries and their own pictures (tap one to put it on the
+ * postcard), and the photo credits.
  */
-internal fun LazyListScope.dreamPage(t: Tracker, today: LocalDate) {
-    item { DreamHero(t, today) }
+internal fun LazyListScope.dreamPage(t: Tracker) {
     item { WhyCard() }
     item { Text("Destinations", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
     item { Destinations(t) }
     item { Text("My pictures", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
     item { OwnPictures() }
     item {
-        Text("Country photos: Wikimedia Commons. " + DESTINATIONS.filter { d -> Dream.chosen(t).any { it.code == d.code } }.joinToString(" · ") { "${it.place}: ${it.credit}" },
+        Text("Country photos: Wikimedia Commons. " + DESTINATIONS.filter { d -> Dream.chosen(t).any { it.code == d.code } }.joinToString(" · ") { "${it.place}: ${it.credit}" } +
+            ". Earth: NASA Blue Marble (Reto Stöckli, NASA GSFC), public domain.",
             style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 24.dp))
     }
 }
 
-@Composable
-private fun DreamHero(t: Tracker, today: LocalDate) {
-    val key = leadKey(t)
-    val still = rememberReducedMotion()
-    // A slow drift on the photo: alive, never busy (still under reduced motion).
-    val zoom = if (still) null else rememberInfiniteTransition(label = "drift").animateFloat(1f, 1.08f, infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
-    val tilt = remember { Tilt() }
-    var picking by remember { mutableStateOf(false) }
-    if (picking) PickDate(t.profile.semesterStart ?: today, onDismiss = { picking = false }) { d -> edit { it.withProfile(it.profile.copy(semesterStart = d)) } }
-    Box(Modifier.fullBleed(16.dp).fillMaxWidth().height(420.dp).tilt(tilt, 4f).clip(ContinuousShape(0.dp))) {
-        Crossfade(key, label = "lead") { k ->
-            DreamImage(k, Modifier.fillMaxSize().graphicsLayer { val z = zoom?.value ?: 1f; scaleX = z; scaleY = z })
-        }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.3f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.85f))))
-        Column(Modifier.align(Alignment.BottomStart).padding(24.dp)) {
-            val dest = DESTINATIONS.firstOrNull { "c:${it.code}" == key }
-            dest?.let { Text(it.place, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f)) }
-            Text(captionOf(key), style = Numeral.copy(fontSize = 44.sp, lineHeight = 52.sp), color = Color.White, maxLines = 2)
-            dest?.let { Text(it.line, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f)) }
-            Row(Modifier.padding(top = 16.dp).clip(ContinuousShape(Radius.Small)).glass(ContinuousShape(Radius.Small), 0.6f)
-                .clickable(onClickLabel = "Set the semester start") { picking = true }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.FlightTakeoff, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Text("  " + (countdown(t, today)?.let { "$it · ${day(t.profile.semesterStart!!)}" } ?: "Set your start date"),
-                    style = MaterialTheme.typography.labelLarge, color = Color.White)
-            }
-        }
-        dest(key)?.let { Text(it.credit, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f),
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) }
-    }
-}
-
-private fun dest(key: String) = DESTINATIONS.firstOrNull { "c:${it.code}" == key }
+internal fun dest(key: String) = DESTINATIONS.firstOrNull { "c:${it.code}" == key }
 
 /** The user's own reason, in their words, for the days it gets hard. */
 @Composable
 private fun WhyCard() {
     var editing by remember { mutableStateOf(false) }
-    if (editing) {
-        var text by remember { mutableStateOf(Dream.why) }
-        AlertDialog(onDismissRequest = { editing = false }, title = { Text("Why are you doing this?") },
-            confirmButton = { TextButton(onClick = { Dream.chooseWhy(text); editing = false }) { Label("Save") } },
-            dismissButton = { TextButton(onClick = { editing = false }) { Label("Cancel") } },
-            text = { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("For the days it gets hard. Only you see this.") }, minLines = 3) })
-    }
+    if (editing) WhyDialog { editing = false }
     Tile(Modifier.fillMaxWidth().padding(top = 16.dp), radius = Radius.Medium, onClick = { editing = true }) {
         Row {
             Text("\u201C", style = Numeral.copy(fontSize = 48.sp, lineHeight = 48.sp), color = Gold)
@@ -256,6 +181,16 @@ private fun WhyCard() {
             Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = Muted, modifier = Modifier.size(16.dp))
         }
     }
+}
+
+/** Asks the user why they're doing this; saved on the phone only. */
+@Composable
+internal fun WhyDialog(onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(Dream.why) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Why are you doing this?") },
+        confirmButton = { TextButton(onClick = { Dream.chooseWhy(text); onDismiss() }) { Label("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Label("Cancel") } },
+        text = { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("For the days it gets hard. Only you see this.") }, minLines = 3) })
 }
 
 /** The countries on the board as photo cards; the last card adds more. */
@@ -320,6 +255,32 @@ private fun PhotoCard(key: String, name: String, selected: Boolean, width: Dp, o
 @Composable
 private fun OwnPictures() {
     val onUndo = LocalToast.current
+    PhotoAdder { busy, add ->
+        FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
+            Dream.own.forEach { ph ->
+                PhotoCard("o:${ph.id}", ph.caption, selected = Dream.lead == "o:${ph.id}", width = 104.dp, onClick = { Dream.chooseLead("o:${ph.id}") }, onRemove = {
+                    Dream.removePhoto(ph)
+                    onUndo("Picture removed", { Dream.restorePhoto(ph) }, { Dream.forget(ph) })
+                })
+            }
+            Tile(Modifier.width(104.dp).aspectRatio(0.75f), radius = Radius.Medium, onClick = add) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Filled.AddPhotoAlternate, null, tint = Gold)
+                        Text(if (busy) "Adding…" else "Add", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Picks a picture from the phone, shrinks it, asks for a caption and puts it on the board (as the postcard).
+ * [content] gets whether a picture is being prepared and the action that opens the picker.
+ */
+@Composable
+internal fun PhotoAdder(content: @Composable (busy: Boolean, add: () -> Unit) -> Unit) {
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<ByteArray?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -339,20 +300,5 @@ private fun OwnPictures() {
             dismissButton = { TextButton(onClick = { pending = null }) { Label("Cancel") } },
             text = { OutlinedTextField(caption, { caption = it }, Modifier.fillMaxWidth(), label = { Text("Caption (optional)") }, singleLine = true) })
     }
-    FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
-        Dream.own.forEach { ph ->
-            PhotoCard("o:${ph.id}", ph.caption, selected = Dream.lead == "o:${ph.id}", width = 104.dp, onClick = { Dream.chooseLead("o:${ph.id}") }, onRemove = {
-                Dream.removePhoto(ph)
-                onUndo("Picture removed", { Dream.restorePhoto(ph) }, { Dream.forget(ph) })
-            })
-        }
-        Tile(Modifier.width(104.dp).aspectRatio(0.75f), radius = Radius.Medium, onClick = { if (!busy) picker.launch() }) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.AddPhotoAlternate, null, tint = Gold)
-                    Text(if (busy) "Adding…" else "Add", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                }
-            }
-        }
-    }
+    content(busy) { if (!busy) picker.launch() }
 }

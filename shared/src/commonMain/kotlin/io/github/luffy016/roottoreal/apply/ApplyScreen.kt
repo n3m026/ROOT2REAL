@@ -76,16 +76,17 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
@@ -169,6 +170,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /** The four places on the tracker's own bar; the + in the middle adds things. */
 private enum class Place(val label: String, val icon: ImageVector) {
@@ -206,6 +209,13 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val today = today()
+    // A new number each time the tracker opens (or the app comes back after a minute away): the globe spins again.
+    var intro by remember { mutableIntStateOf(Intro.next()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { Intro.away = io.github.luffy016.roottoreal.nowMs() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (Intro.away > 0 && io.github.luffy016.roottoreal.nowMs() - Intro.away > 60_000) intro = Intro.next()
+        Intro.away = 0
+    }
 
     // Pages: the page shrinks and slides with the back swipe, and closes when it's let go.
     PredictiveBackHandler(enabled = pages.isNotEmpty()) { progress ->
@@ -354,7 +364,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                 if (importing) SkeletonList(Modifier.padding(pad).background(Background))
                 return@Scaffold
             }
-            CompositionLocalProvider(LocalUndo provides undo, LocalToast provides toast) {
+            CompositionLocalProvider(LocalUndo provides undo, LocalToast provides toast, LocalIntro provides intro) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalShared provides this) {
                         AnimatedContent(top ?: place.name, Modifier.graphicsLayer {
@@ -385,7 +395,7 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
                  onEdit: (CustomEvent) -> Unit, onPlace: (Place) -> Unit, onNewList: () -> Unit,
                  onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit) {
     val list = Modifier.fillMaxSize().padding(pad)
-    val home = key == Place.Home.name || key == "dream"
+    val home = key == Place.Home.name
     val edge = PaddingValues(start = 16.dp, end = 16.dp, top = if (home) 0.dp else 8.dp, bottom = 32.dp)
     if (key.startsWith("uni:")) {
         val parts = key.split(':')
@@ -396,7 +406,7 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
         when {
             key == "cal" -> item { CalendarSection(t, today, onOpenUni = { push("uni:$it:0") }, onEdit = onEdit) }
             key == "docs" -> docsPage(t)
-            key == "dream" -> dreamPage(t, today)
+            key == "dream" -> dreamPage(t)
             key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare, onTemplate = onTemplate)
             key.startsWith("list:") -> t.lists.firstOrNull { it.id == key.removePrefix("list:") }?.let { l -> listPage(l, onDeleted = pop) }
             key == Place.Unis.name -> uniList(t, today, query, onQuery, stage, onStage) { push("uni:$it:0") }
@@ -479,12 +489,13 @@ private fun CommandMenu(t: Tracker, onDismiss: () -> Unit, onRun: (String) -> Un
     })
 }
 
-/** Home: a full-width glass hero over a soft light, the next dates in words, and shortcuts. */
+/** Home: Earth spinning to the destination, the vision board, then the glass hero, the next dates in words, and shortcuts. */
 private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> Unit, onOpen: (Event) -> Unit, onPlace: (Place) -> Unit, onDocs: () -> Unit, onDream: () -> Unit) {
     val events = t.events(today)
     val next = events.firstOrNull { it.state != EventState.DONE && it.date >= today }
+    item { GlobeHero(t) }
+    item { VisionBoard(t, today, onDocs = onDocs, onEdit = onDream) }
     item { Hero(t, today, next) }
-    item { DreamStrip(t, today, onDream) }
     item {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Text("Coming up", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

@@ -18,3 +18,13 @@ The dream board ships these photos inside the app. All come from [Wikimedia Comm
 | South Korea | [Gyeonghoeru (Royal Banquet Hall) at Gyeongbokgung Palace, Seoul.jpg](https://commons.wikimedia.org/wiki/File:Gyeonghoeru_(Royal_Banquet_Hall)_at_Gyeongbokgung_Palace,_Seoul.jpg) | Frank Schulenburg | CC BY-SA 4.0 |
 | Singapore | [1 singapore national day parade 2011 fireworks.jpg](https://commons.wikimedia.org/wiki/File:1_singapore_national_day_parade_2011_fireworks.jpg) | chensiyuan | CC BY-SA 4.0 |
 | New Zealand | [Milford Sound in Fiordland National Park 17.jpg](https://commons.wikimedia.org/wiki/File:Milford_Sound_in_Fiordland_National_Park_17.jpg) | Krzysztof Golik | CC BY-SA 4.0 |
+
+## The globe
+
+The spinning globe on the tracker's Home wraps this map round a sphere (resized to 2048 × 1024 and re-encoded as WebP: `shared/src/commonMain/composeResources/files/earth.webp`).
+
+| Map | Author | Licence |
+|---|---|---|
+| [Land shallow topo 2048.jpg](https://commons.wikimedia.org/wiki/File:Land_shallow_topo_2048.jpg) (NASA Blue Marble) | Reto Stöckli, NASA Goddard Space Flight Center | Public domain |
+
+The vision board's handwriting is [Caveat](https://github.com/googlefonts/caveat) (SIL Open Font License 1.1, see `licenses/Caveat-OFL.txt`).

@@ -21,10 +21,13 @@ The dream board ships these photos inside the app. All come from [Wikimedia Comm
 
 ## The globe
 
-The spinning globe on the tracker's Home wraps this map round a sphere (resized to 2048 × 1024 and re-encoded as WebP: `shared/src/commonMain/composeResources/files/earth.webp`).
+The globe that opens the tracker wraps these maps round a sphere: the day side (resized to 3072 × 1536 and re-encoded as WebP: `shared/src/commonMain/composeResources/files/earth.webp`) and the city lights on the night side (resized to 2048 × 1024, the blue ocean floor taken out, re-encoded as WebP: `shared/src/commonMain/composeResources/files/earth_night.webp`).
 
 | Map | Author | Licence |
 |---|---|---|
 | [Land shallow topo 2048.jpg](https://commons.wikimedia.org/wiki/File:Land_shallow_topo_2048.jpg) (NASA Blue Marble) | Reto Stöckli, NASA Goddard Space Flight Center | Public domain |
+| [The earth at night.jpg](https://commons.wikimedia.org/wiki/File:The_earth_at_night.jpg) | NASA Earth Observatory | Public domain |
 
-The vision board's handwriting is [Caveat](https://github.com/googlefonts/caveat) (SIL Open Font License 1.1, see `licenses/Caveat-OFL.txt`).
+## Fonts
+
+The globe's readouts use [Oxanium](https://github.com/sevmeyer/oxanium) and the chalk on the vision board is [Architects Daughter](https://fonts.google.com/specimen/Architects+Daughter), both under the SIL Open Font License 1.1 (see `licenses/Oxanium-OFL.txt` and `licenses/ArchitectsDaughter-OFL.txt`).

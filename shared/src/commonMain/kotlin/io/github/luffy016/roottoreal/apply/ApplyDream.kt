@@ -45,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,13 +132,17 @@ private fun ownBitmap(id: String): ImageBitmap? = produceState<ImageBitmap?>(nul
     value = withContext(Dispatchers.Default) { Dream.bytes(id)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
 }.value
 
-/** One picture: a bundled country photo or the user's own, cropped to fill. */
+/** One picture: a bundled country photo or the user's own, cropped to fill. [thumb]: the small copy, for small prints; [gray]: colour drained out. */
 @Composable
-internal fun DreamImage(key: String, modifier: Modifier) {
-    if (key.startsWith("o:")) ownBitmap(key.removePrefix("o:"))?.let { Image(it, null, modifier, contentScale = ContentScale.Crop) }
+internal fun DreamImage(key: String, modifier: Modifier, thumb: Boolean = false, gray: Boolean = false) {
+    val filter = if (gray) Drained else null
+    if (key.startsWith("o:")) ownBitmap(key.removePrefix("o:"))?.let { Image(it, null, modifier, contentScale = ContentScale.Crop, colorFilter = filter) }
         ?: Box(modifier.background(Card))
-    else DESTINATIONS.firstOrNull { it.code == key.removePrefix("c:") }?.let { Image(painterResource(it.photo), null, modifier, alignment = androidx.compose.ui.BiasAlignment(it.focus, 0f), contentScale = ContentScale.Crop) }
+    else DESTINATIONS.firstOrNull { it.code == key.removePrefix("c:") }?.let {
+        Image(painterResource(if (thumb) it.thumb else it.photo), null, modifier, alignment = androidx.compose.ui.BiasAlignment(it.focus, 0f), contentScale = ContentScale.Crop, colorFilter = filter)
+    }
 }
+private val Drained = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.2f) })
 
 internal fun leadKey(t: Tracker?): String = Dream.lead?.takeIf { k ->
     k.startsWith("c:") && Dream.chosen(t).any { "c:${it.code}" == k } || k.startsWith("o:") && Dream.own.any { "o:${it.id}" == k }

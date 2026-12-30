@@ -217,7 +217,7 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                     }
                 }
                 // Applications: the next deadline stays in sight every day (only when a tracker is imported).
-                io.github.luffy016.roottoreal.apply.NextApplicationTile(Modifier.entrance(3), onApply)
+                if (AppMode.apply) io.github.luffy016.roottoreal.apply.NextApplicationTile(Modifier.entrance(3), onApply)
             }
         }
         item {

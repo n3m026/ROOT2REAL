@@ -40,6 +40,9 @@ fun SettingsScreen(vm: AppViewModel, today: TodayUi?, modifier: Modifier, onTour
         }
         LookPicker()
         HorizontalDivider()
+        Section("What this app shows", "The roadmap game, your university applications, or both.")
+        AppModePicker()
+        HorizontalDivider()
         Section("Reminders", "A daily notification telling you today's tasks are ready.")
         ReminderRow()
         NotifyToggle("Streak guard", "8:30 pm: a nudge if nothing is done yet, or a heads-up before a boss gate.", io.github.luffy016.roottoreal.ReminderPrefs.streakGuard()) {

@@ -133,11 +133,41 @@ fun merge(old: Tracker, new: Tracker): Pair<Tracker, List<Issue>> {
         old.checklist.firstOrNull { it.id == c.id }?.takeIf { "chk:${c.id}" in old.edited }?.let { c.copy(customStatus = it.customStatus) } ?: c
     }
     val goneUnis = old.unis.filter { o -> unis.none { it.id == o.id } }
-    goneUnis.forEach { issues += Issue(false, "3_Uni_Shortlist", "${it.university} (${it.id}) isn't in the new file; kept it. Remove it in the app if you dropped it.") }
+    goneUnis.filter { "added:${it.id}" !in old.edited }
+        .forEach { issues += Issue(false, "3_Uni_Shortlist", "${it.university} (${it.id}) isn't in the new file; kept it. Remove it in the app if you dropped it.") }
     val goneDocs = old.docs.filter { o -> docs.none { it.id == o.id } }
     goneDocs.forEach { issues += Issue(false, "2_Global_Docs_Bucket", "${it.name} (${it.id}) isn't in the new file; kept it.") }
     val keptChecks = old.checklist.filter { o -> o.uniId in goneUnis.map { it.id } && checks.none { it.id == o.id } }
     // The user's own events belong to the app: keep them all, and add any new ones from the file.
     val custom = old.custom + new.custom.filter { n -> old.custom.none { it.id == n.id } }
-    return Tracker(new.schemaVersion, new.profile, docs + goneDocs, unis + goneUnis, checks + keptChecks, old.edited, custom) to issues
+    val lists = old.lists + new.lists.filter { n -> old.lists.none { it.id == n.id } }
+    val profile = if ("profile" in old.edited) old.profile else new.profile
+    return Tracker(new.schemaVersion, profile, docs + goneDocs, unis + goneUnis, checks + keptChecks, old.edited, custom, lists) to issues
+}
+
+/** One step on a university's road, from shortlist to result. [date] is when it happened or is expected. */
+data class Step(val title: String, val date: LocalDate?, val done: Boolean, val note: String = "")
+
+fun Tracker.timeline(u: Uni, today: LocalDate): List<Step> {
+    val (ready, total) = readiness(u.id)
+    val decided = u.status == "ADMITTED" || u.status == "REJECTED"
+    val submitted = u.submitted != null || u.status in Codes.APPLIED && u.status != "SKIPPED"
+    return listOfNotNull(
+        Step("Shortlisted", null, true),
+        u.portalOpen?.let { Step("Portal opens", it, today >= it) },
+        Step("VPD ordered", u.vpdOrderBy, u.status in Codes.VPD_DONE, if (u.vpdOrderByEstimated) "estimated date" else "").takeIf { u.vpdRequired },
+        Step("Documents ready", null, total > 0 && ready == total, if (total > 0) "$ready of $total" else ""),
+        Step("Application submitted", u.submitted ?: u.targetApply ?: u.hardDeadline, submitted, if (submitted) "" else "deadline ${u.hardDeadline}"),
+        Step("Awaiting decision", u.expectedDecision, decided),
+        Step(when (u.status) { "ADMITTED" -> "Admitted"; "REJECTED" -> "Not admitted"; else -> "Result" }, null, decided),
+    )
+}
+
+/** Mandatory requirements over the active universities: (complete, in progress, not started). */
+fun Tracker.overall(): Triple<Int, Int, Int> {
+    val active = unis.filter { it.status != "SKIPPED" && it.status != "REJECTED" }.map { it.id }.toSet()
+    val items = checklist.filter { it.uniId in active && it.mandatory == "YES" }.map { status(it) }.filter { it !in Codes.NOT_NEEDED }
+    val done = items.count { it in Codes.COMPLETE }
+    val started = items.count { it in setOf("IN_PROGRESS", "DRAFTING") }
+    return Triple(done, started, items.size - done - started)
 }

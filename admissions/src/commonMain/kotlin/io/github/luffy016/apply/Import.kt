@@ -132,7 +132,15 @@ object TrackerImport {
                 r.get("notes").orEmpty(), bool(r.get("done")))
         }.let { dedupe(it, { it.id }, "6_Custom_Events", "event_id", issues) }
 
-        val tracker = Tracker((version ?: "1.0"), p, docs, unis, checklist, custom = custom)
+        // ---- 7_My_Checklists (optional: the user's own checklists, one row per item) ----
+        val lists = table(wb.sheet("7_My_Checklists"), "7_My_Checklists", listOf("list_id", "list_title"), issues, optional = true).orEmpty()
+            .filter { it.get("list_id") != null }.groupBy { it.get("list_id")!! }.map { (id, rows) ->
+                val first = rows.first()
+                MyList(id, first.get("list_title") ?: id, first.get("color")?.lowercase()?.takeIf { it in CustomEvent.COLORS } ?: "blue",
+                    rows.mapNotNull { r -> r.get("item_id")?.let { ListItem(it, r.get("item_text").orEmpty(), bool(r.get("done"))) } })
+            }
+
+        val tracker = Tracker((version ?: "1.0"), p, docs, unis, checklist, custom = custom, lists = lists)
         return ImportResult(tracker.takeIf { issues.none { it.error } }, issues)
     }
 

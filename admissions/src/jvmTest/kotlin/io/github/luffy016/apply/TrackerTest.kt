@@ -100,6 +100,33 @@ class TrackerTest {
         assertEquals(m, merge(m, Sample.tracker).first, "merging twice changes nothing")
     }
 
+    @Test fun universitiesAddedInTheAppStayQuietlyOnReimport() {
+        val u = Uni(Sample.tracker.newUniId(), "Probestadt University", "M.Sc. Data Science", hardDeadline = LocalDate(2027, 7, 15), vpdRequired = true)
+        val added = Sample.tracker.withNewUni(u).withProfile(Sample.tracker.profile.copy(targetIntake = "SS 2028"))
+        assertEquals("UNI_04", u.id)
+        assertEquals(8, added.itemsFor(u.id).size, "7 baseline documents + VPD")
+        assertEquals(added.itemsFor(u.id).size, added.checklist.map { it.id }.toSet().size - Sample.tracker.checklist.size, "ids are unique")
+        val (m, issues) = merge(added, Sample.tracker)
+        assertTrue(m.uni(u.id) != null && issues.none { u.id in it.message }, issues.toString())
+        assertEquals("SS 2028", m.profile.targetIntake, "profile edited in the app kept")
+    }
+
+    @Test fun timelineFollowsTheStatus() {
+        val u = Sample.tracker.uni("UNI_02")!!
+        val fresh = Sample.tracker.timeline(u, today)
+        assertEquals(listOf("Shortlisted", "Portal opens", "VPD ordered", "Documents ready", "Application submitted", "Awaiting decision", "Result"), fresh.map { it.title })
+        assertEquals(listOf(true, false, false, false, false, false, false), fresh.map { it.done })
+        val admitted = Sample.tracker.withUniStatus(u.id, "ADMITTED", today)
+        assertEquals("Admitted", admitted.timeline(admitted.uni(u.id)!!, today).last().title)
+        assertTrue(admitted.timeline(admitted.uni(u.id)!!, today).filter { it.title != "Portal opens" && it.title != "Documents ready" }.all { it.done })
+    }
+
+    @Test fun overallCountsMandatoryItemsOfActiveUniversities() {
+        val (done, started, todo) = Sample.tracker.overall()
+        assertEquals(Sample.tracker.unis.sumOf { Sample.tracker.readiness(it.id).second }, done + started + todo)
+        assertEquals(done, Sample.tracker.unis.sumOf { Sample.tracker.readiness(it.id).first })
+    }
+
     @Test fun passportNeedsTwelveMonthsAfterTheSemesterStarts() {
         val t = Sample.tracker.copy(docs = Sample.tracker.docs.map { if (it.id == "DOC_PASSPORT") it.copy(expiry = LocalDate(2028, 3, 1)) else it })
         assertEquals(listOf("DOC_PASSPORT"), t.expiryWarnings().map { it.doc.id })
@@ -147,5 +174,7 @@ object Sample {
                 listOfNotNull(Check("CHK_${i}9", u, "CUSTOM_${u}_SOP", "Statement of purpose for this program", "UNI_CUSTOM", "YES", "DRAFTING"))
         },
         custom = listOf(CustomEvent("EVT_001", "Book the IELTS test", d("2027-01-05"), "UNI_01", "orange", listOf(3, 0), "Test centre in your city")),
+        lists = listOf(MyList("LIST_001", "Visa and funds", "purple", listOf(ListItem("I1", "Open a blocked account"), ListItem("I2", "Health insurance quote", true))),
+            MyList("LIST_002", "Empty for now")),
     )
 }

@@ -51,7 +51,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.luffy016.roottoreal.data.Repo
+import io.github.luffy016.roottoreal.ui.AppMode
 import io.github.luffy016.roottoreal.ui.ChampionshipScreen
+import io.github.luffy016.roottoreal.ui.ModeChooser
 import io.github.luffy016.roottoreal.ui.GameOverlays
 import io.github.luffy016.roottoreal.ui.Gold
 import io.github.luffy016.roottoreal.ui.JournalScreen
@@ -137,12 +139,22 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                 dismissButton = { TextButton(onClick = vm::cancelRestore) { Text("Cancel") } },
             )
         }
-        // Applications are their own space: the game's bars step aside while it's open.
-        if (apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize()) { apply = false }
+        // What the app is for (roadmap, applications or both): asked once on a fresh install; existing installs keep both.
+        val mode = AppMode.mode
+        val loadedTop by vm.loaded.collectAsState()
+        val todayTop by vm.today.collectAsState()
+        val trackerTop by io.github.luffy016.roottoreal.apply.TrackerStore.tracker.collectAsState()
+        LaunchedEffect(mode, loadedTop, todayTop != null, trackerTop != null) {
+            if (mode == null && loadedTop && (todayTop != null || trackerTop != null)) AppMode.choose(AppMode.BOTH)
+        }
+        if (mode == null) { if (loadedTop && todayTop == null && trackerTop == null) ModeChooser(); return@RtrTheme }
+        // Applications are their own space: the game's bars step aside while it's open, or it's the whole app.
+        if (mode == AppMode.APPLY) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize(), onClose = null)
+        else if (apply && AppMode.apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize()) { apply = false }
         else Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
             if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("ROOT//TO//REAL", style = MaterialTheme.typography.titleLarge, color = Gold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
+                if (AppMode.apply) IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
                 IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
                 IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             }

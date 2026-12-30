@@ -39,6 +39,9 @@ object TrackerExport {
                 e.uni?.status, e.state.name, "${e.title} (${e.date})") }
         val custom = listOf(listOf("event_id", "title", "event_date", "uni_id", "remind_days_before", "color", "notes", "done")) +
             t.custom.map { listOf(it.id, it.title, it.date, it.uniId, it.remindDaysBefore.joinToString(","), it.color, it.notes, yes(it.done)) }
+        val lists = listOf(listOf("list_id", "list_title", "color", "item_id", "item_text", "done")) +
+            t.lists.flatMap { l -> if (l.items.isEmpty()) listOf(listOf(l.id, l.title, l.color, null, null, null))
+                else l.items.map { listOf(l.id, l.title, l.color, it.id, it.text, yes(it.done)) } }
         val submitted = t.unis.count { it.status in setOf("SUBMITTED", "INTERVIEW_TEST", "ADMITTED") }
         val dashboard = listOf(
             listOf("GERMANY MASTER'S TRACKER: exported by ROOT//TO//REAL on $today"),
@@ -48,7 +51,7 @@ object TrackerExport {
             emptyList(), listOf("Sheets 1 to 4 are the data; sheet 5 and the formula-style columns are recomputed by the app on import."),
         )
         return Workbook.write(listOf("0_Dashboard_&_Schema" to dashboard, "1_Student_Profile" to profile, "2_Global_Docs_Bucket" to docs,
-            "3_Uni_Shortlist" to unis, "4_Uni_Doc_Checklist" to checks, "5_Calendar_Triggers" to calendar, "6_Custom_Events" to custom))
+            "3_Uni_Shortlist" to unis, "4_Uni_Doc_Checklist" to checks, "5_Calendar_Triggers" to calendar, "6_Custom_Events" to custom, "7_My_Checklists" to lists))
     }
 
     private fun row(key: String, value: Any?, type: String) = listOf(key, value, type, null)

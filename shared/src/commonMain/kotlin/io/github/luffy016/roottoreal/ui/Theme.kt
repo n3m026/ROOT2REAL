@@ -74,8 +74,13 @@ object Looks {
         ink = Color(0xFFECEEF1), muted = Color(0xFFA3A8B1), highlight = Color(0xFFE8EAED), onHighlight = Color(0xFF141518),
         flame = Color(0xFFE7A26B), done = Color(0xFF8FD3A8), warn = Color(0xFFE2C77F), boss = Color(0xFFF08A8A),
         glow = Color(0xFF1F2227), doneSurface = Color(0xFF17251E), carved = false)
+    val Midnight = Look("midnight", "Midnight", "Deep navy with a clear blue accent and green for done. Crisp and focused.", true,
+        bg = Color(0xFF0B1220), card = Color(0xFF131D33), raised = Color(0xFF1A2742), border = Color(0xFF26375A),
+        ink = Color(0xFFE8EEF9), muted = Color(0xFF9AA8C4), highlight = Color(0xFF5B9BFF), onHighlight = Color(0xFF07101F),
+        flame = Color(0xFFFF9F5A), done = Color(0xFF3FCB84), warn = Color(0xFFF2C14E), boss = Color(0xFFFF6B7D),
+        glow = Color(0xFF16244A), doneSurface = Color(0xFF10291F), carved = false)
     /** Graphite first: the owner's pick and the calmest, so it's the default. */
-    val all = listOf(Graphite, Quiet, Starlight, Daylight, Forest, Dusk)
+    val all = listOf(Graphite, Quiet, Starlight, Daylight, Forest, Dusk, Midnight)
 
     /** Text size choices, applied on top of the phone's own font size. */
     val textScales = listOf(0.9f to "Smaller", 1f to "Default", 1.12f to "Larger")

@@ -24,6 +24,10 @@ Sheets 1–4 use row 1 as exact `snake_case` headers, with no merged cells. Shee
 | `3_Uni_Shortlist` | **required** | `uni_id` | `docs_ready`, `docs_total` and `doc_readiness_pct` are recomputed, never read |
 | `4_Uni_Doc_Checklist` | yes, optional | `checklist_id` | `university_name`, `effective_status` and `due_by_date` are recomputed |
 | `5_Calendar_Triggers` | ignored | — | Recomputed from sheets 1 and 3 |
+| `6_Custom_Events` | yes, optional | `event_id` | Your own calendar events: `title`, `event_date`, `uni_id`, `remind_days_before` (e.g. `3,0`), `color`, `notes`, `done` |
+| `7_My_Checklists` | yes, optional | `list_id` + `item_id` | Your own checklists, one row per item: `list_title`, `color`, `item_text`, `done` |
+
+Sheets 6 and 7 are written by the app's export; you don't need them in your own workbook.
 
 ### 1_Student_Profile
 
@@ -97,7 +101,8 @@ All of a day's reminders arrive as one notification at 09:00. The calendar can b
 ## Re-importing and exporting
 
 - **Re-import:** the new workbook merges into the app's data by ID.
-  - New rows are added and every field is updated, **except statuses you changed in the app**.
+  - New rows are added and every field is updated, **except what you changed in the app**: statuses, university dates, the profile, and universities you added by hand.
+  - Your own events and checklists are kept; new ones from the file are added.
   - Rows missing from the new file are kept and reported, never silently deleted.
 - **Export:** writes the same format back, with the recomputed columns filled in as values.
 - **Backups:** the app's full backup includes the tracker.

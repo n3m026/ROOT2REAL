@@ -111,6 +111,19 @@ class TrackerTest {
         assertEquals("SS 2028", m.profile.targetIntake, "profile edited in the app kept")
     }
 
+    @Test fun milestonesAreOnlyTheBigMoments() {
+        val t = Sample.tracker
+        assertTrue(reachedMilestone(t, t.withUniStatus("UNI_01", "SUBMITTED", today)))
+        assertTrue(!reachedMilestone(t, t.withUniStatus("UNI_01", "DOCS_PENDING", today)))
+        val l = t.lists.first()
+        assertTrue(reachedMilestone(t, t.withList(l.copy(items = l.items.map { it.copy(done = true) }))))
+        val allReady = t.checklist.filter { it.uniId == "UNI_01" }.fold(t) { acc, c -> if (c.source == "GLOBAL_REUSE") acc.withDocStatus(c.docId, "READY") else acc.withCheckStatus(c.id, "READY") }
+        assertTrue(reachedMilestone(t, allReady))
+        assertTrue(!reachedMilestone(allReady, allReady.withDocStatus("DOC_CV", "READY")), "already complete: no repeat")
+        val u = Uni(t.newUniId(), "X", "", hardDeadline = today)
+        assertEquals(t.withNewUni(u), t.withNewUni(u).withNewUni(u), "adding twice is the same as once")
+    }
+
     @Test fun timelineFollowsTheStatus() {
         val u = Sample.tracker.uni("UNI_02")!!
         val fresh = Sample.tracker.timeline(u, today)

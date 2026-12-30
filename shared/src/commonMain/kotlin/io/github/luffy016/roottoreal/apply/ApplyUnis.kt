@@ -2,6 +2,12 @@
 
 package io.github.luffy016.roottoreal.apply
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Close
+import io.github.luffy016.roottoreal.ui.ContinuousShape
+import io.github.luffy016.roottoreal.ui.fadeEdges
+import io.github.luffy016.roottoreal.ui.shake
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +76,7 @@ import io.github.luffy016.roottoreal.ui.Crimson
 import io.github.luffy016.roottoreal.ui.Emerald
 import io.github.luffy016.roottoreal.ui.Gold
 import io.github.luffy016.roottoreal.ui.Ink
+import io.github.luffy016.roottoreal.ui.Label
 import io.github.luffy016.roottoreal.ui.Muted
 import io.github.luffy016.roottoreal.ui.Radius
 import io.github.luffy016.roottoreal.ui.Tile
@@ -84,15 +92,20 @@ private enum class Stage(val label: String, val statuses: Set<String>?) {
 /** Universities: search, filter by stage, sorted by the next date that matters. */
 internal fun LazyListScope.uniList(t: Tracker, today: LocalDate, query: String, onQuery: (String) -> Unit, stage: Int, onStage: (Int) -> Unit, onOpen: (String) -> Unit) {
     item {
+        // Clear dissolves the text first, then empties the field.
+        var clearing by remember { mutableStateOf(false) }
+        val ink by animateFloatAsState(if (clearing) 0f else 1f, tween(180), label = "clear") { if (clearing) { onQuery(""); clearing = false } }
         OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("Search universities or programs") },
-            leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, shape = RoundedCornerShape(Radius.Medium))
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.copy(alpha = ink)),
+            leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, shape = ContinuousShape(Radius.Medium),
+            trailingIcon = if (query.isEmpty()) null else { { IconButton(onClick = { clearing = true }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } } })
     }
     item {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fadeEdges(16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Stage.entries.forEachIndexed { i, s ->
                 val n = if (s.statuses == null) t.unis.size else t.unis.count { it.status in s.statuses }
                 FilterChip(selected = stage == i, onClick = { onStage(i) }, label = { Text("${s.label} $n") },
-                    leadingIcon = if (stage == i) { { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) } } else null)
+                    leadingIcon = if (stage == i) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null)
             }
         }
     }
@@ -102,21 +115,21 @@ internal fun LazyListScope.uniList(t: Tracker, today: LocalDate, query: String, 
         .sortedBy { u -> t.events(today).filter { it.uni?.id == u.id && it.state != EventState.DONE }.minOfOrNull { it.date } ?: LocalDate(9999, 12, 31) }
     if (shown.isEmpty()) item {
         Text(if (t.unis.isEmpty()) "No universities yet. Tap + to add one, or import your workbook in Settings." else "No university matches.", color = Muted,
-            modifier = Modifier.padding(top = 12.dp))
+            modifier = Modifier.padding(top = 16.dp))
     }
     items(shown, key = { it.id }) { u ->
         val (ready, total) = t.readiness(u.id)
         Tile(Modifier.fillMaxWidth(), radius = Radius.Medium, accent = if (u.status == "ACTION_NEEDED") Crimson else null, onClick = { onOpen(u.id) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 UniBadge(u.university, u.id)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Text(u.university, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (u.program.isNotBlank()) Text(u.program, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("Deadline: ${day(u.hardDeadline)}", style = MaterialTheme.typography.labelSmall, color = Muted)
                 }
                 Chip(label(u.status), appColor(u.status))
             }
-            if (total > 0) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+            if (total > 0) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Bar(ready, total, modifier = Modifier.weight(1f))
                 Text("  $ready/$total docs", style = MaterialTheme.typography.labelSmall, color = Muted)
             }
@@ -129,17 +142,17 @@ internal fun LazyListScope.uniList(t: Tracker, today: LocalDate, query: String, 
 internal fun UniPage(t: Tracker, u: Uni, today: LocalDate, startTab: Int, modifier: Modifier, edge: PaddingValues) {
     var tab by rememberSaveable(u.id) { mutableStateOf(startTab) }
     val tabs = listOf("Overview", "Requirements", "Checklist", "Timeline")
-    LazyColumn(modifier, contentPadding = edge, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(modifier, contentPadding = edge, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             val c = uniColor(u.id)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.Large)).background(Brush.verticalGradient(listOf(c.copy(alpha = 0.28f), Card)))
-                .border(1.dp, Border, RoundedCornerShape(Radius.Large)).padding(20.dp)) {
+                .border(1.dp, Border, RoundedCornerShape(Radius.Large)).padding(24.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     UniBadge(u.university, u.id, 64.dp)
                     Spacer(Modifier.weight(1f))
                     Chip(u.tier, Gold)
                 }
-                Text(u.university, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
+                Text(u.university, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
                 if (u.program.isNotBlank()) Text(u.program, style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
         }
@@ -162,11 +175,11 @@ private fun LazyListScope.overview(t: Tracker, u: Uni, today: LocalDate, onCheck
         Tile(Modifier.fillMaxWidth(), radius = Radius.Medium) {
             Text("Status", style = MaterialTheme.typography.labelMedium, color = Muted)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusPicker(u.status, Codes.APP, ::appColor) { s -> TrackerStore.update { it.withUniStatus(u.id, s, today) } }
+                StatusPicker(u.status, Codes.APP, ::appColor) { s -> edit { it.withUniStatus(u.id, s, today) } }
                 u.submitted?.let { Text("  submitted ${day(it)}", style = MaterialTheme.typography.bodySmall, color = Muted) }
             }
             val next = t.events(today).firstOrNull { it.uni?.id == u.id && it.type != EventType.CUSTOM && it.state != EventState.DONE }
-            next?.let { Text("Next: ${eventLine(it, today)}", style = MaterialTheme.typography.bodySmall, color = stateColor(it.state), modifier = Modifier.padding(top = 6.dp)) }
+            next?.let { Text("Next: ${eventLine(it, today)}", style = MaterialTheme.typography.bodySmall, color = stateColor(it.state), modifier = Modifier.padding(top = 8.dp)) }
         }
     }
     item {
@@ -193,27 +206,23 @@ private fun LazyListScope.overview(t: Tracker, u: Uni, today: LocalDate, onCheck
             if ("dates:${u.id}" in t.edited) Text("Changed here: an Excel update won't overwrite these dates.", style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(top = 4.dp))
         }
     }
-    item { Button(onClick = onChecklist, Modifier.fillMaxWidth()) { Text("Open the checklist") } }
+    item { Button(onClick = onChecklist, Modifier.fillMaxWidth()) { Label("Open the checklist") } }
     item { PortalAndRemove(u) }
 }
 
 @Composable
 private fun PortalAndRemove(u: Uni) {
     val uri = LocalUriHandler.current
-    var confirm by remember { mutableStateOf(false) }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        title = { Text("Remove ${u.university}?") }, text = { Text("Its checklist and reminders go too. A later import from Excel brings it back if it's still in the file.") },
-        confirmButton = { TextButton(onClick = { confirm = false; TrackerStore.update { it.withoutUni(u.id) } }) { Text("Remove", color = Crimson) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+    val undo = LocalUndo.current
     Column {
         if (u.portalUrl.startsWith("https://") || u.portalUrl.startsWith("http://"))
-            OutlinedButton(onClick = { runCatching { uri.openUri(u.portalUrl) } }, Modifier.fillMaxWidth()) { Text("Open the application portal") }
-        TextButton(onClick = { confirm = true }) { Text("Remove this university", color = Crimson) }
+            OutlinedButton(onClick = { runCatching { uri.openUri(u.portalUrl) } }, Modifier.fillMaxWidth()) { Label("Open the application portal") }
+        TextButton(onClick = { undo("Removed ${u.university}") { it.withoutUni(u.id) } }) { Label("Remove this university", color = Crimson) }
     }
 }
 
 @Composable
-private fun InfoRow(k: String, v: String) = Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+private fun InfoRow(k: String, v: String) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
     Text(k, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
     Text(v, style = MaterialTheme.typography.bodySmall)
 }
@@ -269,7 +278,7 @@ private fun LazyListScope.checklist(t: Tracker, u: Uni) {
 private fun CheckRow(t: Tracker, c: Check) {
     val status = t.status(c)
     val shared = c.source == "GLOBAL_REUSE" && t.doc(c.docId) != null
-    fun set(s: String) = TrackerStore.update { if (shared) it.withDocStatus(c.docId, s) else it.withCheckStatus(c.id, s) }
+    fun set(s: String) = edit { if (shared) it.withDocStatus(c.docId, s) else it.withCheckStatus(c.id, s) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         TickCircle(status in Codes.COMPLETE, c.requirement) { set(if (status in Codes.COMPLETE) "IN_PROGRESS" else "READY") }
         Column(Modifier.weight(1f)) {
@@ -283,16 +292,13 @@ private fun CheckRow(t: Tracker, c: Check) {
 
 @Composable
 private fun MarkAll(t: Tracker, u: Uni, pending: List<Check>) {
-    var confirm by remember { mutableStateOf(false) }
+    val undo = LocalUndo.current
     val sharedCount = pending.count { it.source == "GLOBAL_REUSE" && t.doc(it.docId) != null }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Mark ${pending.size} items ready?") },
-        text = { Text(if (sharedCount > 0) "$sharedCount of them are shared documents: they become ready for every university that uses them." else "Only this university's items change.") },
-        confirmButton = { TextButton(onClick = {
-            confirm = false
-            TrackerStore.update { tr -> pending.fold(tr) { acc, c -> if (c.source == "GLOBAL_REUSE" && acc.doc(c.docId) != null) acc.withDocStatus(c.docId, "READY") else acc.withCheckStatus(c.id, "READY") } }
-        }) { Text("Mark ready") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
-    OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Mark all ready") }
+    OutlinedButton(onClick = {
+        undo(if (sharedCount > 0) "Marked ${pending.size} ready, $sharedCount shared with other universities" else "Marked ${pending.size} ready") { tr ->
+            pending.fold(tr) { acc, c -> if (c.source == "GLOBAL_REUSE" && acc.doc(c.docId) != null) acc.withDocStatus(c.docId, "READY") else acc.withCheckStatus(c.id, "READY") }
+        }
+    }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Label("Mark all ready") }
 }
 
 /** Shortlist to result as a vertical line of steps. */
@@ -303,15 +309,15 @@ private fun LazyListScope.timelineTab(t: Tracker, u: Uni, today: LocalDate) {
         Tile(Modifier.fillMaxWidth(), radius = Radius.Medium) {
             steps.forEachIndexed { i, s ->
                 Row {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(28.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(32.dp)) {
                         val c = when { s.done -> Emerald; i == current -> Gold; else -> Border }
-                        Box(Modifier.size(22.dp).clip(CircleShape).background(if (s.done) c else androidx.compose.ui.graphics.Color.Transparent).border(2.dp, c, CircleShape),
+                        Box(Modifier.size(24.dp).clip(CircleShape).background(if (s.done) c else androidx.compose.ui.graphics.Color.Transparent).border(2.dp, c, CircleShape),
                             contentAlignment = Alignment.Center) {
-                            if (s.done) Icon(Icons.Filled.Check, null, tint = io.github.luffy016.roottoreal.ui.Looks.look.onHighlight, modifier = Modifier.size(14.dp))
+                            if (s.done) Icon(Icons.Filled.Check, null, tint = io.github.luffy016.roottoreal.ui.Looks.look.onHighlight, modifier = Modifier.size(16.dp))
                         }
-                        if (i < steps.lastIndex) Box(Modifier.width(2.dp).height(34.dp).background(if (s.done) Emerald else Border))
+                        if (i < steps.lastIndex) Box(Modifier.width(2.dp).height(32.dp).background(if (s.done) Emerald else Border))
                     }
-                    Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
+                    Column(Modifier.padding(start = 16.dp, bottom = 16.dp)) {
                         Text(s.title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal, color = if (s.done || i == current) Ink else Muted)
                         val sub = listOfNotNull(s.date?.let { (if (s.done) "" else "~ ") + day(it) }, s.note.ifBlank { null }).joinToString(" · ")
                         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -348,30 +354,38 @@ internal fun AddUniDialog(t: Tracker, onDone: (String?) -> Unit) {
     var fee by remember { mutableStateOf("") }
     var ielts by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var nameMiss by remember { mutableStateOf(0) }
+    var dateMiss by remember { mutableStateOf(0) }
     val today = io.github.luffy016.rtr.today()
     if (picking == 1) PickDate(deadline ?: today, onDismiss = { picking = 0 }) { deadline = it }
     if (picking == 2) PickDate(portal ?: today, onDismiss = { picking = 0 }) { portal = it }
     AlertDialog(onDismissRequest = { onDone(null) }, title = { Text("Add a university") },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank() && deadline != null, onClick = {
+            TextButton(onClick = {
+                if (name.isBlank()) nameMiss++
+                if (deadline == null) dateMiss++
+                if (name.isBlank() || deadline == null) return@TextButton
                 val u = Uni(t.newUniId(), name.trim(), program.trim(), tier = tier, channel = channel, feeEur = fee.replace(',', '.').toDoubleOrNull(),
                     minIelts = ielts.replace(',', '.').toDoubleOrNull(), vpdRequired = channel == "VPD_then_Direct", portalOpen = portal,
                     hardDeadline = deadline!!, portalUrl = url.trim())
-                TrackerStore.update { it.withNewUni(u) }
+                edit { it.withNewUni(u) }
                 onDone(u.id)
-            }) { Text("Add") }
+            }) { Label("Add") }
         },
-        dismissButton = { TextButton(onClick = { onDone(null) }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { onDone(null) }) { Label("Cancel") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("University") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text("University") }, singleLine = true, isError = nameMiss > 0 && name.isBlank(),
+                    modifier = Modifier.fillMaxWidth().shake(nameMiss))
                 OutlinedTextField(program, { program = it }, label = { Text("Program") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { picking = 1 }, Modifier.fillMaxWidth()) { Text(deadline?.let { "Deadline ${day(it)}" } ?: "Set the deadline") }
-                OutlinedButton(onClick = { picking = 2 }, Modifier.fillMaxWidth()) { Text(portal?.let { "Portal opens ${day(it)}" } ?: "Portal opening date (optional)") }
+                OutlinedButton(onClick = { picking = 1 }, Modifier.fillMaxWidth().shake(dateMiss)) {
+                    Label(deadline?.let { "Deadline ${day(it)}" } ?: "Set the deadline", color = if (dateMiss > 0 && deadline == null) Crimson else androidx.compose.ui.graphics.Color.Unspecified)
+                }
+                OutlinedButton(onClick = { picking = 2 }, Modifier.fillMaxWidth()) { Label(portal?.let { "Portal opens ${day(it)}" } ?: "Portal opening date (optional)") }
                 Text("Priority", style = MaterialTheme.typography.labelMedium, color = Muted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Codes.TIERS.forEach { FilterChip(selected = tier == it, onClick = { tier = it }, label = { Text(it) }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Codes.TIERS.forEach { FilterChip(selected = tier == it, onClick = { tier = it }, label = { Text(it) }) } }
                 Text("Apply through", style = MaterialTheme.typography.labelMedium, color = Muted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("uni-assist" to "uni-assist", "VPD_then_Direct" to "VPD, then the university", "Direct_Portal" to "University portal").forEach { (k, v) ->
                         FilterChip(selected = channel == k, onClick = { channel = k }, label = { Text(v) })
                     }

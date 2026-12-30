@@ -1,5 +1,6 @@
 package io.github.luffy016.roottoreal
 
+import io.github.luffy016.roottoreal.ui.SkeletonList
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -177,7 +178,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             // Day closing catches up whenever the app comes back (RTR §16.5); no background job needed.
             LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { } }
             val m = Modifier.padding(pad)
-            if (!loaded) return@Scaffold
+            if (!loaded) return@Scaffold SkeletonList(m)
             if (focus) return@Scaffold Env.platform.FocusScreen(m) { focus = false; vm.refresh() }
             // An import started from Settings shows its check and preview on top of everything.
             if (importUi != ImportUi.Idle) return@Scaffold RoadmapScreen(vm, importUi, today, m)

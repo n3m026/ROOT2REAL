@@ -157,6 +157,7 @@ data class Tracker(
 
     /** A university added in the app, with the baseline documents; a re-import keeps it without asking. */
     fun withNewUni(u: Uni): Tracker {
+        if (uni(u.id) != null) return this // a double tap must not add it twice
         val docIds = docs.map { it.id }.toSet()
         val items = Codes.BASELINE.mapIndexed { i, d -> Check("CHK_${u.id}_${i + 1}", u.id, d, doc(d)?.name ?: d.removePrefix("DOC_").replace('_', ' '),
             if (d in docIds) "GLOBAL_REUSE" else "UNI_CUSTOM") } +

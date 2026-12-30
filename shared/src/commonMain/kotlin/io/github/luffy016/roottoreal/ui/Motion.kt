@@ -54,8 +54,9 @@ fun Modifier.entrance(index: Int): Modifier = if (index > 6) this else composed 
 }
 
 /** Squash slightly while pressed: every tile answers the finger. */
-fun Modifier.pressable(onClick: (() -> Unit)?): Modifier = composed {
-    val source = remember { MutableInteractionSource() }
+fun Modifier.pressable(onClick: (() -> Unit)?, interaction: MutableInteractionSource? = null): Modifier = composed {
+    val own = remember { MutableInteractionSource() }
+    val source = interaction ?: own
     val pressed by source.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "press")
     graphicsLayer { scaleX = s; scaleY = s }.then(if (onClick != null) Modifier.clickable(source, androidx.compose.material3.ripple(), onClick = onClick) else Modifier)
@@ -65,8 +66,9 @@ fun Modifier.pressable(onClick: (() -> Unit)?): Modifier = composed {
 @Composable
 fun Tile(modifier: Modifier = Modifier, accent: Color? = null, glow: Boolean = false, radius: Dp = Radius.Large, onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(radius)
-    Column(modifier.pressable(onClick).clip(shape)
+    val shape = ContinuousShape(radius)
+    val source = remember { MutableInteractionSource() }
+    Column(modifier.pressable(onClick, source).clip(shape)
         .background(if (glow) Brush.verticalGradient(listOf(Glow, Card)) else Brush.linearGradient(listOf(Card, Card)))
-        .border(BorderStroke(1.dp, accent ?: Border), shape).padding(16.dp), content = content)
+        .border(BorderStroke(1.dp, accent ?: Border), shape).focusRing(source, shape).padding(16.dp), content = content)
 }

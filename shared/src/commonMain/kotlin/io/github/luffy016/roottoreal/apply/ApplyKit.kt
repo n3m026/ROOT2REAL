@@ -1,6 +1,31 @@
 package io.github.luffy016.roottoreal.apply
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.lerp
+import io.github.luffy016.apply.Tracker
+import io.github.luffy016.apply.reachedMilestone
+import io.github.luffy016.roottoreal.ui.ContinuousShape
+import io.github.luffy016.roottoreal.ui.Looks
+import io.github.luffy016.roottoreal.ui.focusRing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +93,24 @@ import kotlinx.datetime.LocalDate
 
 // Small pieces shared by the tracker's screens.
 
+/** Bumped when a milestone is reached; the tracker shows a confetti burst. */
+internal object Celebrate { var burst by mutableIntStateOf(0) }
+
+/** Every change from the tracker's screens goes through here: saved at once (optimistic), confetti on a milestone. */
+internal fun edit(f: (Tracker) -> Tracker) {
+    val before = TrackerStore.load()
+    TrackerStore.update(f)
+    val after = TrackerStore.load()
+    if (before != null && after != null && reachedMilestone(before, after)) Celebrate.burst++
+}
+
+/** Removals and bulk changes: applied at once, with an Undo toast instead of an "are you sure?" dialog. */
+internal val LocalUndo = staticCompositionLocalOf<(String, (Tracker) -> Tracker) -> Unit> { { _, f -> edit(f) } }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+internal val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
+internal val LocalAnim = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
 /** "Hochschule Bonn-Rhein-Sieg (H-BRS)" -> "H-BRS", "TU Chemnitz" -> "TUC", "JMU Würzburg" -> "JMU", "Technische Hochschule Musterberg" -> "THM". */
 internal fun initials(name: String): String {
     Regex("""\(([^)]{2,7})\)""").find(name)?.let { return it.groupValues[1] }
@@ -81,10 +124,15 @@ internal fun initials(name: String): String {
 internal fun uniColor(id: String): Color = customColor(io.github.luffy016.apply.CustomEvent.COLORS[(id.hashCode() and 0x7fffffff) % 6])
 
 /** The university's initials on its colour: the offline stand-in for a logo. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun UniBadge(name: String, id: String, size: Dp = 44.dp) {
+internal fun UniBadge(name: String, id: String, size: Dp = 48.dp) {
     val c = uniColor(id)
-    Box(Modifier.size(size).clip(RoundedCornerShape(Radius.Small)).background(c.copy(alpha = 0.18f)).border(1.dp, c.copy(alpha = 0.5f), RoundedCornerShape(Radius.Small)),
+    val shape = ContinuousShape(Radius.Small)
+    val shared = LocalShared.current; val anim = LocalAnim.current
+    // The badge flies from the list row to the page header (and back): the same university, visibly.
+    val travel = if (shared != null && anim != null) with(shared) { Modifier.sharedElement(rememberSharedContentState("badge-$id"), anim) } else Modifier
+    Box(travel.size(size).clip(shape).background(c.copy(alpha = 0.18f)).border(1.dp, c.copy(alpha = 0.5f), shape),
         contentAlignment = Alignment.Center) {
         Text(initials(name), color = c, fontWeight = FontWeight.Bold, maxLines = 1,
             style = if (size >= 64.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.labelLarge)
@@ -133,31 +181,43 @@ internal fun Donut(parts: List<Pair<Int, Color>>, size: Dp = 120.dp, center: Str
 /** A thin bar for "x of y". */
 @Composable
 internal fun Bar(done: Int, total: Int, color: Color = if (total > 0 && done == total) Emerald else Gold, modifier: Modifier = Modifier.fillMaxWidth()) {
-    Box(modifier.height(6.dp).clip(RoundedCornerShape(3.dp)).background(Border)) {
-        if (total > 0 && done > 0) Box(Modifier.fillMaxWidth(done / total.toFloat()).height(6.dp).clip(RoundedCornerShape(3.dp)).background(color))
+    Box(modifier.height(8.dp).clip(RoundedCornerShape(3.dp)).background(Border)) {
+        if (total > 0 && done > 0) Box(Modifier.fillMaxWidth(done / total.toFloat()).height(8.dp).clip(RoundedCornerShape(3.dp)).background(color))
     }
 }
 
-/** A round tick: filled when done. Tapping toggles. */
+/** A round tick: fills and draws its check when done. 48dp to tap, 24dp to see. */
 @Composable
 internal fun TickCircle(done: Boolean, what: String, onToggle: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onToggle).semantics { role = Role.Checkbox; contentDescription = what; stateDescription = if (done) "done" else "not done" },
+    val p by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "tick")
+    val source = remember { MutableInteractionSource() }
+    val ink = Looks.look.onHighlight; val hue = Gold; val muted = Muted
+    Box(Modifier.size(48.dp).clip(CircleShape).focusRing(source, CircleShape).clickable(source, ripple(bounded = false, radius = 24.dp), onClick = onToggle)
+        .semantics { role = Role.Checkbox; contentDescription = what; stateDescription = if (done) "done" else "not done" },
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(24.dp).clip(CircleShape).background(if (done) Gold else Color.Transparent).border(2.dp, if (done) Gold else Muted, CircleShape),
-            contentAlignment = Alignment.Center) {
-            if (done) Icon(Icons.Filled.Check, null, tint = io.github.luffy016.roottoreal.ui.Looks.look.onHighlight, modifier = Modifier.size(16.dp))
+        Canvas(Modifier.size(24.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(hue.copy(alpha = p), r)
+            drawCircle(lerp(muted, hue, p), r - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+            if (p > 0.01f) {
+                val path = Path().apply { moveTo(size.width * 0.28f, size.height * 0.52f); lineTo(size.width * 0.44f, size.height * 0.68f); lineTo(size.width * 0.74f, size.height * 0.36f) }
+                val m = PathMeasure().apply { setPath(path, false) }
+                val part = Path(); m.getSegment(0f, m.length * p.coerceIn(0f, 1f), part, true)
+                drawPath(part, ink, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
         }
     }
 }
 
-/** "3d", "21d", "5m": how far away, short enough for a badge. */
-internal fun badge(d: Int) = when { d < 0 -> "late"; d == 0 -> "today"; d < 60 -> "${d}d"; else -> "${d / 30}m" }
+/** Urgency in words, not just a number: the exact count sits next to it. */
+internal fun urgency(d: Int) = when { d < 0 -> "Overdue"; d == 0 -> "Today"; d == 1 -> "Tomorrow"; d <= 3 -> "Urgent"; d <= 14 -> "Soon"; d <= 60 -> "Upcoming"; else -> "Later" }
+internal fun inDays(d: Int) = when { d == 0 -> "today"; d == 1 -> "in 1 day"; d > 0 -> "in $d days"; d == -1 -> "1 day ago"; else -> "${-d} days ago" }
 
 @Composable
 internal fun DayBadge(d: Int) {
-    val c = when { d < 0 || d <= 3 -> Crimson; d <= 14 -> Amber; else -> Gold }
-    Text(badge(d), style = MaterialTheme.typography.labelMedium, color = c, fontWeight = FontWeight.Bold,
-        modifier = Modifier.background(c.copy(alpha = 0.14f), RoundedCornerShape(Radius.Small)).padding(horizontal = 8.dp, vertical = 4.dp))
+    val c = when { d <= 3 -> Crimson; d <= 14 -> Amber; else -> Gold }
+    Text(urgency(d), style = MaterialTheme.typography.labelMedium, color = c, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.background(c.copy(alpha = 0.14f), ContinuousShape(Radius.Small)).padding(horizontal = 8.dp, vertical = 4.dp))
 }
 
 /** A status chip that opens a menu of the allowed values. */
@@ -165,7 +225,12 @@ internal fun DayBadge(d: Int) {
 internal fun StatusPicker(current: String, options: List<String>, color: (String) -> Color = ::statusColor, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Box(Modifier.clip(RoundedCornerShape(Radius.Small)).clickable { open = true }) { Chip(label(current) + " ▾", color(current)) }
+        val source = remember { MutableInteractionSource() }
+        Box(Modifier.clip(ContinuousShape(Radius.Small)).focusRing(source, ContinuousShape(Radius.Small)).clickable(source, ripple()) { open = true }
+            .semantics { contentDescription = "Status: ${label(current)}. Change" }) {
+            // The new status swaps in, so the change is seen, not just applied.
+            AnimatedContent(current, transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120)) }, label = "status") { Chip(label(it) + " ▾", color(it)) }
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o -> DropdownMenuItem(text = { Text(label(o)) }, onClick = { open = false; if (o != current) onPick(o) }) }
         }
@@ -174,7 +239,7 @@ internal fun StatusPicker(current: String, options: List<String>, color: (String
 
 @Composable
 internal fun Chip(text: String, color: Color) = Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1,
-    modifier = Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(Radius.Small)).padding(horizontal = 10.dp, vertical = 6.dp))
+    modifier = Modifier.background(color.copy(alpha = 0.14f), ContinuousShape(Radius.Small)).padding(horizontal = 8.dp, vertical = 8.dp))
 
 /** A section heading inside a page. */
 @Composable
@@ -216,7 +281,7 @@ fun NextApplicationTile(modifier: Modifier, onOpen: () -> Unit) {
     Tile(modifier.fillMaxWidth(), radius = Radius.Medium, accent = if (d <= 3) Crimson else if (next.type == EventType.HARD_DEADLINE && d <= 14) Amber else null, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SwigoPortrait(Res.drawable.swigo_curious, 44.dp, float = false)
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(next.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text((if (d < 0) "${-d} days ago, update it" else if (d == 0) "today" else "in $d ${if (d == 1) "day" else "days"}") +
                     if (total > 0) " · $ready of $total documents ready" else "", style = MaterialTheme.typography.bodySmall, color = if (d <= 3) Crimson else Muted)

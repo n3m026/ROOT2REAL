@@ -60,9 +60,9 @@ object AppMode {
 @Composable
 fun ModeChooser() {
     Column(Modifier.fillMaxSize().background(Background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SwigoPortrait(Res.drawable.swigo_happy, 120.dp, description = "SWIGO")
-        Text("What brings you here?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        RevealText("What brings you here?", MaterialTheme.typography.headlineSmall)
         Text("Everything stays on this phone. You can change this any time in Settings.", style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center)
         AppMode.options.forEach { (key, title, body) -> ModeTile(key, title, body, selected = false) { AppMode.choose(key) } }
     }
@@ -80,10 +80,10 @@ fun AppModePicker() {
 private fun ModeTile(key: String, title: String, body: String, selected: Boolean, onClick: () -> Unit) {
     Tile(Modifier.fillMaxWidth(), radius = Radius.Medium, accent = if (selected) Gold else null, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(Radius.Small)).background(Gold.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(Radius.Small)).background(Gold.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 Icon(AppMode.icon(key), null, tint = Gold)
             }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(body, style = MaterialTheme.typography.bodySmall, color = Muted)
             }

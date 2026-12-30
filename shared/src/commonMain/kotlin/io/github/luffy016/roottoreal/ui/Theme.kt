@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -148,18 +149,20 @@ private fun scheme(l: Look) = if (l.dark) darkColorScheme(
 /** Carved-stone display face for headings only; body text stays in Inter for readability. */
 @Composable fun carvedFamily() = FontFamily(cinzel(600), cinzel(700), cinzel(800))
 
-private fun t(family: FontFamily, size: Int, weight: Int, line: Int, track: Double = 0.0) =
-    TextStyle(fontFamily = family, fontSize = size.sp, fontWeight = FontWeight(weight), lineHeight = line.sp, letterSpacing = track.sp)
+// Tabular digits everywhere, so counts and dates don't jitter as they change; headings wrap into balanced lines.
+private fun t(family: FontFamily, size: Int, weight: Int, line: Int, track: Double = 0.0, heading: Boolean = false) =
+    TextStyle(fontFamily = family, fontSize = size.sp, fontWeight = FontWeight(weight), lineHeight = line.sp, letterSpacing = track.sp,
+        fontFeatureSettings = "tnum", lineBreak = if (heading) LineBreak.Heading else LineBreak.Simple)
 
 /** One type scale for the whole app; screens use MaterialTheme.typography, never raw sp. Calmer looks use plain headings. */
 @Composable private fun type(carved: Boolean): Typography {
     val Inter = interFamily()
     val head = if (carved) carvedFamily() else Inter
     return Typography(
-        displaySmall = t(head, if (carved) 32 else 30, if (carved) 800 else 700, 40),
-        headlineMedium = t(head, if (carved) 24 else 24, 700, 32),
-        headlineSmall = t(Inter, 20, 600, 28),
-        titleLarge = t(Inter, 18, 600, 24),
+        displaySmall = t(head, if (carved) 32 else 30, if (carved) 800 else 700, 40, heading = true),
+        headlineMedium = t(head, if (carved) 24 else 24, 700, 32, heading = true),
+        headlineSmall = t(Inter, 20, 600, 28, heading = true),
+        titleLarge = t(Inter, 18, 600, 24, heading = true),
         titleMedium = t(Inter, 16, 600, 22),
         titleSmall = t(Inter, 14, 600, 20),
         bodyLarge = t(Inter, 16, 400, 24),
@@ -172,7 +175,7 @@ private fun t(family: FontFamily, size: Int, weight: Int, line: Int, track: Doub
 }
 
 /** Numbers (day counters, timers, points) use tabular monospace digits so they don't jitter. */
-val DataStyle = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+val DataStyle = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFeatureSettings = "tnum, zero")
 
 @Composable
 fun RtrTheme(content: @Composable () -> Unit) {

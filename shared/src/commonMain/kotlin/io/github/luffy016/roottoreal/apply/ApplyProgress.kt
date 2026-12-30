@@ -53,6 +53,7 @@ import io.github.luffy016.roottoreal.ui.Border
 import io.github.luffy016.roottoreal.ui.Emerald
 import io.github.luffy016.roottoreal.ui.Gold
 import io.github.luffy016.roottoreal.ui.LookTiles
+import io.github.luffy016.roottoreal.ui.Label
 import io.github.luffy016.roottoreal.ui.Muted
 import io.github.luffy016.roottoreal.ui.Radius
 import io.github.luffy016.roottoreal.ui.Tile
@@ -65,7 +66,7 @@ internal fun LazyListScope.progressPage(t: Tracker, view: Int, onView: (Int) -> 
         Tile(Modifier.fillMaxWidth(), radius = Radius.Large) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Donut(listOf(done to Emerald, started to Amber, todo to Border), 124.dp, if (total == 0) "-" else "${done * 100 / total}%")
-                Column(Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(start = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Legend(Emerald, "Ready", done); Legend(Amber, "In progress", started); Legend(Border, "Not started", todo)
                 }
             }
@@ -76,30 +77,30 @@ internal fun LazyListScope.progressPage(t: Tracker, view: Int, onView: (Int) -> 
         val admitted = t.unis.count { it.status == "ADMITTED" }
         val submitted = t.unis.count { it.submitted != null || it.status in setOf("SUBMITTED", "INTERVIEW_TEST", "ACTION_NEEDED", "ADMITTED") }
         val fees = t.unis.filter { it.status != "SKIPPED" }.sumOf { it.feeEur ?: 0.0 }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Metric(Modifier.weight(1f), t.profile.bachelorsCgpa?.let { fmtNum(it) } ?: "-", "Bachelor's CGPA")
             Metric(Modifier.weight(1f), "$submitted / ${t.unis.count { it.status != "SKIPPED" }}", "Submitted")
             Metric(Modifier.weight(1f), if (decided == 0) "-" else "$admitted / $decided", "Admitted")
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Metric(Modifier.weight(1f), "€" + fmtNum(fees), "Application fees")
             Metric(Modifier.weight(1f), "${t.docs.count { it.status in Codes.COMPLETE }} / ${t.docs.count { it.status !in Codes.NOT_NEEDED }}", "Shared docs ready")
         }
     }
     item {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             listOf("By university", "By requirement").forEachIndexed { i, name ->
                 FilterChip(selected = view == i, onClick = { onView(i) }, label = { Text(name) },
-                    leadingIcon = if (view == i) { { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) } } else null)
+                    leadingIcon = if (view == i) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null)
             }
         }
     }
     if (view == 0) items(t.unis.filter { it.status != "SKIPPED" }, key = { "p-" + it.id }) { u ->
         val (ready, n) = t.readiness(u.id)
-        Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.Small)).clickable { onUni(u.id) }.padding(vertical = 6.dp),
+        Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.Small)).clickable { onUni(u.id) }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             UniBadge(u.university, u.id, 36.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(u.university, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Bar(ready, n, color = uniColor(u.id), modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
@@ -112,7 +113,7 @@ internal fun LazyListScope.progressPage(t: Tracker, view: Int, onView: (Int) -> 
             .map { (name, cs) -> Triple(name, cs.count { t.status(it) in Codes.COMPLETE }, cs.size) }
             .sortedWith(compareBy({ it.second == it.third }, { -it.third }))
         items(rows, key = { "r-" + it.first }) { (name, ready, n) ->
-            Column(Modifier.padding(vertical = 6.dp)) {
+            Column(Modifier.padding(vertical = 8.dp)) {
                 Row {
                     Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("$ready / $n", style = MaterialTheme.typography.labelLarge)
@@ -125,7 +126,7 @@ internal fun LazyListScope.progressPage(t: Tracker, view: Int, onView: (Int) -> 
 
 @Composable
 private fun Legend(c: androidx.compose.ui.graphics.Color, name: String, n: Int) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(10.dp).clip(CircleShape).background(c))
+    Box(Modifier.size(8.dp).clip(CircleShape).background(c))
     Text("  $name", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f, fill = false))
     Text("  $n", style = MaterialTheme.typography.labelLarge)
 }
@@ -159,10 +160,10 @@ internal fun LazyListScope.settingsPage(t: Tracker, onImport: () -> Unit, onExpo
     item { Heading("Your data") }
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onImport, Modifier.fillMaxWidth()) { Text("Update from Excel") }
-            OutlinedButton(onClick = onExport, Modifier.fillMaxWidth()) { Text("Export Excel") }
-            OutlinedButton(onClick = onIcs, Modifier.fillMaxWidth()) { Text("Add dates to your phone calendar (.ics)") }
-            OutlinedButton(onClick = onShare, Modifier.fillMaxWidth()) { Text("Share today's reminders") }
+            OutlinedButton(onClick = onImport, Modifier.fillMaxWidth()) { Label("Update from Excel") }
+            OutlinedButton(onClick = onExport, Modifier.fillMaxWidth()) { Label("Export Excel") }
+            OutlinedButton(onClick = onIcs, Modifier.fillMaxWidth()) { Label("Add dates to your phone calendar (.ics)") }
+            OutlinedButton(onClick = onShare, Modifier.fillMaxWidth()) { Label("Share today's reminders") }
             Text("An Excel update keeps what you changed here: statuses, dates, your events, checklists and profile.", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
@@ -170,7 +171,7 @@ internal fun LazyListScope.settingsPage(t: Tracker, onImport: () -> Unit, onExpo
     item { AppModePicker() }
     item {
         Text("Works offline, with no account and no tracking. Your applications never leave this device.",
-            style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 12.dp))
+            style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 16.dp))
     }
 }
 
@@ -180,10 +181,10 @@ private fun ProfileCard(p: Profile) {
     if (editing) ProfileDialog(p) { editing = false }
     Tile(Modifier.fillMaxWidth(), radius = Radius.Large, glow = true, onClick = { editing = true }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(Gold), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(Gold), contentAlignment = Alignment.Center) {
                 Text(p.studentName.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleLarge, color = io.github.luffy016.roottoreal.ui.Looks.look.onHighlight)
             }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(p.studentName.ifBlank { "Your academic profile" }, style = MaterialTheme.typography.titleMedium)
                 Text(listOf(p.targetIntake, p.targetCountry).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Intake, grades, English test" },
                     style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -208,12 +209,12 @@ private fun ProfileDialog(p: Profile, onDone: () -> Unit) {
     val days = cadence.split(',', ' ').mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..90 }.distinct().sortedDescending()
     AlertDialog(onDismissRequest = onDone, title = { Text("Academic profile") },
         confirmButton = { TextButton(onClick = {
-            TrackerStore.update { it.withProfile(p.copy(studentName = name.trim(), targetIntake = intake.trim(), targetCountry = country.trim(), semesterStart = start,
+            edit { it.withProfile(p.copy(studentName = name.trim(), targetIntake = intake.trim(), targetCountry = country.trim(), semesterStart = start,
                 bachelorsCgpa = cgpa.replace(',', '.').toDoubleOrNull(), germanGrade = german.replace(',', '.').toDoubleOrNull(), ieltsExamOrScore = ielts.trim(),
                 nagCadenceDays = days.ifEmpty { p.nagCadenceDays })) }
             onDone()
         }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDone) { Label("Cancel") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Name (only on this device)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -221,7 +222,7 @@ private fun ProfileDialog(p: Profile, onDone: () -> Unit) {
                     OutlinedTextField(intake, { intake = it }, label = { Text("Intake") }, placeholder = { Text("WS 2027/28") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(country, { country = it }, label = { Text("Country") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Text(start?.let { "Semester starts ${day(it)}" } ?: "Semester start date") }
+                OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Label(start?.let { "Semester starts ${day(it)}" } ?: "Semester start date") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(cgpa, { cgpa = it }, label = { Text("CGPA") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     OutlinedTextField(german, { german = it }, label = { Text("German grade") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))

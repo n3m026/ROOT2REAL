@@ -2,6 +2,8 @@
 
 package io.github.luffy016.roottoreal.apply
 
+import io.github.luffy016.roottoreal.ui.shake
+import io.github.luffy016.roottoreal.ui.ContinuousShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,6 +78,7 @@ import io.github.luffy016.roottoreal.ui.Crimson
 import io.github.luffy016.roottoreal.ui.Ember
 import io.github.luffy016.roottoreal.ui.Gold
 import io.github.luffy016.roottoreal.ui.Ink
+import io.github.luffy016.roottoreal.ui.Label
 import io.github.luffy016.roottoreal.ui.Muted
 import io.github.luffy016.roottoreal.ui.Radius
 import io.github.luffy016.roottoreal.ui.Tile
@@ -118,9 +121,9 @@ internal fun CalendarSection(t: Tracker, today: LocalDate, onOpenUni: (String) -
     val byDay = events.groupBy { it.date }
     fun go(delta: Int) { month += delta; selected = LocalDate(month / 12, month % 12 + 1, 1).let { if (it.year == today.year && it.month == today.month) today else it }.toEpochDays() }
 
-    moving?.let { e -> PickDate(e.date, onDismiss = { moving = null }) { d -> e.uni?.let { u -> TrackerStore.update { it.withUniDates(u.id) { x -> x.withDate(e.type, d) } } } } }
+    moving?.let { e -> PickDate(e.date, onDismiss = { moving = null }) { d -> e.uni?.let { u -> edit { it.withUniDates(u.id) { x -> x.withDate(e.type, d) } } } } }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Tile(Modifier.fillMaxWidth().pointerInput(Unit) {
             var dx = 0f
             detectHorizontalDragGestures(onDragEnd = { if (dx > 120) go(-1) else if (dx < -120) go(1); dx = 0f }) { _, d -> dx += d }
@@ -131,7 +134,7 @@ internal fun CalendarSection(t: Tracker, today: LocalDate, onOpenUni: (String) -
                 IconButton(onClick = { go(1) }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Next month") }
             }
             if (sel != today || first.month != today.month || first.year != today.year)
-                TextButton(onClick = { month = today.year * 12 + today.month.number - 1; selected = today.toEpochDays() }, Modifier.align(Alignment.CenterHorizontally)) { Text("Back to today") }
+                TextButton(onClick = { month = today.year * 12 + today.month.number - 1; selected = today.toEpochDays() }, Modifier.align(Alignment.CenterHorizontally)) { Label("Back to today") }
             Row(Modifier.padding(top = 4.dp)) {
                 listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Muted, textAlign = TextAlign.Center) }
             }
@@ -146,7 +149,7 @@ internal fun CalendarSection(t: Tracker, today: LocalDate, onOpenUni: (String) -
                 }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FILTERS.forEach { (type, name) ->
                 FilterChip(selected = type.name !in hidden, label = { Text(name) }, leadingIcon = checkIf(type.name !in hidden), onClick = {
                     hidden = if (type.name in hidden) hidden - type.name else hidden + type.name
@@ -156,7 +159,7 @@ internal fun CalendarSection(t: Tracker, today: LocalDate, onOpenUni: (String) -
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (sel == today) "Today · ${friendlyDate(sel)}" else day(sel), style = MaterialTheme.typography.titleMedium, color = Gold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onEdit(CustomEvent(t.newCustomId(), "", sel)) }) { Icon(Icons.Filled.Add, null); Text(" Add event") }
+            TextButton(onClick = { onEdit(CustomEvent(t.newCustomId(), "", sel)) }) { Icon(Icons.Filled.Add, null); Label(" Add event") }
         }
         val dayEvents = byDay[sel].orEmpty()
         if (dayEvents.isEmpty()) Text("Nothing on this day. Tap Add event to plan something: a mock interview, a document pickup, a call.", style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -179,9 +182,9 @@ private fun DayCell(d: LocalDate, inMonth: Boolean, isToday: Boolean, isSelected
         .semantics { contentDescription = friendlyDate(d) + if (dots.isEmpty()) "" else ", ${dots.size} ${if (dots.size == 1) "event" else "events"}" },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(d.day.toString(), style = MaterialTheme.typography.bodyMedium, color = ink, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
-        Row(Modifier.height(8.dp).padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.height(8.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             dots.take(3).forEach { e ->
-                Box(Modifier.size(5.dp).background(if (isSelected) ink else eventColor(e).copy(alpha = if (e.state == EventState.DONE) 0.35f else 1f), CircleShape))
+                Box(Modifier.size(4.dp).background(if (isSelected) ink else eventColor(e).copy(alpha = if (e.state == EventState.DONE) 0.35f else 1f), CircleShape))
             }
         }
     }
@@ -194,7 +197,7 @@ private fun CalendarRow(e: Event, today: LocalDate, onOpenUni: (String) -> Unit,
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.Small)).clickable { if (c != null) onEdit(c) else e.uni?.let { onOpenUni(it.id) } }
         .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(4.dp).height(40.dp).background(eventColor(e).copy(alpha = if (done) 0.35f else 1f), RoundedCornerShape(2.dp)))
-        if (c != null) Checkbox(checked = c.done, onCheckedChange = { v -> TrackerStore.update { it.withCustom(c.copy(done = v)) } })
+        if (c != null) Checkbox(checked = c.done, onCheckedChange = { v -> edit { tr -> tr.custom.firstOrNull { it.id == c.id }?.let { tr.withCustom(it.copy(done = v)) } ?: tr } })
         Column(Modifier.weight(1f).padding(start = if (c != null) 0.dp else 12.dp)) {
             Text(if (c != null) c.title else "${e.type.label}: ${e.uni?.university.orEmpty()}", style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 textDecoration = if (done && c != null) TextDecoration.LineThrough else null, color = if (done) Muted else Ink)
@@ -208,22 +211,25 @@ private fun CalendarRow(e: Event, today: LocalDate, onOpenUni: (String) -> Unit,
 @Composable
 internal fun EventEditor(t: Tracker, start: CustomEvent, onDone: () -> Unit) {
     val isNew = t.custom.none { it.id == start.id }
+    val undo = LocalUndo.current
     var e by remember(start.id) { mutableStateOf(start) }
     var picking by remember { mutableStateOf(false) }
     var uniMenu by remember { mutableStateOf(false) }
+    var tried by remember { mutableStateOf(0) }
     if (picking) PickDate(e.date, onDismiss = { picking = false }) { e = e.copy(date = it) }
     AlertDialog(onDismissRequest = onDone, title = { Text(if (isNew) "New event" else "Edit event") },
-        confirmButton = { TextButton(enabled = e.title.isNotBlank(), onClick = { TrackerStore.update { it.withCustom(e.copy(title = e.title.trim())) }; onDone() }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { if (e.title.isBlank()) tried++ else { edit { it.withCustom(e.copy(title = e.title.trim())) }; onDone() } }) { Label("Save") } },
         dismissButton = {
             Row {
-                if (!isNew) TextButton(onClick = { TrackerStore.update { it.withoutCustom(e.id) }; onDone() }) { Text("Delete", color = Crimson) }
-                TextButton(onClick = onDone) { Text("Cancel") }
+                if (!isNew) TextButton(onClick = { undo("Deleted \"${start.title}\"") { it.withoutCustom(e.id) }; onDone() }) { Label("Delete", color = Crimson) }
+                TextButton(onClick = onDone) { Label("Cancel") }
             }
         },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(e.title, { e = e.copy(title = it) }, label = { Text("What") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Text("On ${day(e.date)}") }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(e.title, { e = e.copy(title = it) }, label = { Text("What") }, singleLine = true, isError = tried > 0 && e.title.isBlank(),
+                    modifier = Modifier.fillMaxWidth().shake(tried))
+                OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Label("On ${day(e.date)}") }
                 Box {
                     OutlinedButton(onClick = { uniMenu = true }, Modifier.fillMaxWidth()) {
                         Text(e.uniId?.let { t.uni(it)?.university } ?: "Not linked to a university", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -234,15 +240,17 @@ internal fun EventEditor(t: Tracker, start: CustomEvent, onDone: () -> Unit) {
                     }
                 }
                 Text("Colour", style = MaterialTheme.typography.labelMedium, color = Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth()) {
                     CustomEvent.COLORS.forEach { name ->
-                        Box(Modifier.size(32.dp).clip(CircleShape).background(customColor(name))
-                            .then(if (e.color == name) Modifier.border(3.dp, Ink, CircleShape) else Modifier)
-                            .clickable { e = e.copy(color = name) }.semantics { contentDescription = "$name${if (e.color == name) ", chosen" else ""}" })
+                        // 32dp dot, the whole column around it is the 48dp-tall touch target
+                        Box(Modifier.weight(1f).height(48.dp).clip(ContinuousShape(Radius.Small)).clickable { e = e.copy(color = name) }
+                            .semantics { contentDescription = "$name${if (e.color == name) ", chosen" else ""}" }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(32.dp).clip(CircleShape).background(customColor(name)).then(if (e.color == name) Modifier.border(3.dp, Ink, CircleShape) else Modifier))
+                        }
                     }
                 }
                 Text("Remind me", style = MaterialTheme.typography.labelMedium, color = Muted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0 to "On the day", 1 to "1 day before", 3 to "3 days", 7 to "1 week", 14 to "2 weeks").forEach { (n, name) ->
                         FilterChip(selected = n in e.remindDaysBefore, label = { Text(name) }, leadingIcon = checkIf(n in e.remindDaysBefore), onClick = {
                             e = e.copy(remindDaysBefore = (if (n in e.remindDaysBefore) e.remindDaysBefore - n else e.remindDaysBefore + n).sortedDescending())
@@ -262,8 +270,8 @@ internal fun EventEditor(t: Tracker, start: CustomEvent, onDone: () -> Unit) {
 internal fun PickDate(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
     val state = rememberDatePickerState(initialSelectedDateMillis = initial.toEpochDays() * DAY_MS)
     DatePickerDialog(onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { onPick(LocalDate.fromEpochDays(it / DAY_MS)) }; onDismiss() }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }) { DatePicker(state) }
+        confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { onPick(LocalDate.fromEpochDays(it / DAY_MS)) }; onDismiss() }) { Label("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Label("Cancel") } }) { DatePicker(state) }
 }
 
 /** A university date row in the detail screen; tap to change it (kept when the Excel is imported again). */
@@ -271,8 +279,8 @@ internal fun PickDate(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalD
 internal fun EditableDate(name: String, u: io.github.luffy016.apply.Uni, type: EventType, suffix: String = "") {
     var picking by remember { mutableStateOf(false) }
     val d = u.dateOf(type)
-    if (picking) PickDate(d ?: u.hardDeadline, onDismiss = { picking = false }) { v -> TrackerStore.update { it.withUniDates(u.id) { x -> x.withDate(type, v) } } }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.Small)).clickable { picking = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (picking) PickDate(d ?: u.hardDeadline, onDismiss = { picking = false }) { v -> edit { it.withUniDates(u.id) { x -> x.withDate(type, v) } } }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.Small)).clickable { picking = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
         Text(d?.let { day(it) + suffix } ?: "Add date", style = MaterialTheme.typography.bodySmall, color = if (d == null) Gold else Ink)
         Icon(Icons.Filled.EditCalendar, contentDescription = "Change $name", tint = Muted, modifier = Modifier.padding(start = 8.dp).size(16.dp))
@@ -280,7 +288,7 @@ internal fun EditableDate(name: String, u: io.github.luffy016.apply.Uni, type: E
 }
 
 /** Selected chips get a tick: in some looks the selected fill matches the dialog behind it. */
-private fun checkIf(on: Boolean): (@Composable () -> Unit)? = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) } } else null
+private fun checkIf(on: Boolean): (@Composable () -> Unit)? = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null
 
 /** The calendar row's title already names the type and the day sits above it: only how far away it is. */
 private fun relative(e: Event, today: LocalDate): String {

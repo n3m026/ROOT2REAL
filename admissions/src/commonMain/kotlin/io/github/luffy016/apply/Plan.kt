@@ -171,3 +171,10 @@ fun Tracker.overall(): Triple<Int, Int, Int> {
     val started = items.count { it in setOf("IN_PROGRESS", "DRAFTING") }
     return Triple(done, started, items.size - done - started)
 }
+
+/** Worth a celebration: a university newly submitted or admitted, its documents newly all ready, or one of the user's checklists finished. */
+fun reachedMilestone(old: Tracker, new: Tracker): Boolean = new.unis.any { u ->
+    val o = old.uni(u.id) ?: return@any false
+    val (r, n) = new.readiness(u.id); val (or, on) = old.readiness(u.id)
+    (u.status == "ADMITTED" && o.status != "ADMITTED") || (u.status == "SUBMITTED" && o.status !in Codes.APPLIED) || (n > 0 && r == n && !(on > 0 && or == on))
+} || new.lists.any { l -> val o = old.lists.firstOrNull { it.id == l.id } ?: return@any false; l.items.isNotEmpty() && l.done == l.items.size && o.done < o.items.size }

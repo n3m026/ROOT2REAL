@@ -288,7 +288,7 @@ internal fun EditableDate(name: String, u: io.github.luffy016.apply.Uni, type: E
 }
 
 /** Selected chips get a tick: in some looks the selected fill matches the dialog behind it. */
-private fun checkIf(on: Boolean): (@Composable () -> Unit)? = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null
+internal fun checkIf(on: Boolean): (@Composable () -> Unit)? = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null
 
 /** The calendar row's title already names the type and the day sits above it: only how far away it is. */
 private fun relative(e: Event, today: LocalDate): String {

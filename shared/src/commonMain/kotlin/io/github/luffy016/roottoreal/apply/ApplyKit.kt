@@ -106,6 +106,8 @@ internal fun edit(f: (Tracker) -> Tracker) {
 }
 
 /** Removals and bulk changes: applied at once, with an Undo toast instead of an "are you sure?" dialog. */
+/** A message with Undo that isn't a tracker change: (message, on Undo, when it can no longer be undone). */
+internal val LocalToast = staticCompositionLocalOf<(String, () -> Unit, () -> Unit) -> Unit> { { _, _, expire -> expire() } }
 internal val LocalUndo = staticCompositionLocalOf<(String, (Tracker) -> Tracker) -> Unit> { { _, f -> edit(f) } }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

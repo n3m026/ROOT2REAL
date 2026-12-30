@@ -186,6 +186,7 @@ fun RtrTheme(content: @Composable () -> Unit) {
     val l = Looks.look
     val d = LocalDensity.current
     MaterialTheme(colorScheme = scheme(l), typography = type(l.carved)) {
-        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * Looks.textScale), content = content)
+        // Text outside a Surface (first-run chooser, overlays) defaults to the look's ink, never black on dark.
+        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * Looks.textScale), androidx.compose.material3.LocalContentColor provides l.ink, content = content)
     }
 }

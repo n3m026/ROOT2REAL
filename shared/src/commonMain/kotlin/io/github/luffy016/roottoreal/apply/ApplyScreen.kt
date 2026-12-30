@@ -230,6 +230,13 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
         }
     }
 
+    val toast: (String, () -> Unit, () -> Unit) -> Unit = { message, onUndo, expire ->
+        scope.launch {
+            snack.currentSnackbarData?.dismiss()
+            if (snack.showSnackbar(message, actionLabel = "Undo", withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) onUndo() else expire()
+        }
+    }
+
     val importer = rememberFilePickerLauncher(type = FileKitType.File(listOf("xlsx"))) { file ->
         file ?: return@rememberFilePickerLauncher
         scope.launch {
@@ -315,7 +322,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                         top == null -> if (place == Place.Home) "Applications" else place.label
                         top.startsWith("uni:") -> t?.uni(top.split(':')[1])?.university.orEmpty()
                         top.startsWith("list:") -> t?.lists?.firstOrNull { it.id == top.removePrefix("list:") }?.title.orEmpty()
-                        top == "cal" -> "Calendar"; top == "docs" -> "Shared documents"; else -> "Settings"
+                        top == "cal" -> "Calendar"; top == "docs" -> "Shared documents"; top == "dream" -> "Dream board"; else -> "Settings"
                     }
                     Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (top == null && place == Place.Home) t?.profile?.let { p -> listOf(p.targetIntake, p.targetCountry).filter { it.isNotBlank() }.joinToString(" · ") }
@@ -347,7 +354,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                 if (importing) SkeletonList(Modifier.padding(pad).background(Background))
                 return@Scaffold
             }
-            CompositionLocalProvider(LocalUndo provides undo) {
+            CompositionLocalProvider(LocalUndo provides undo, LocalToast provides toast) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalShared provides this) {
                         AnimatedContent(top ?: place.name, Modifier.graphicsLayer {
@@ -377,7 +384,7 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
                  onEdit: (CustomEvent) -> Unit, onPlace: (Place) -> Unit, onNewList: () -> Unit,
                  onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit) {
     val list = Modifier.fillMaxSize().padding(pad)
-    val home = key == Place.Home.name
+    val home = key == Place.Home.name || key == "dream"
     val edge = PaddingValues(start = 16.dp, end = 16.dp, top = if (home) 0.dp else 8.dp, bottom = 32.dp)
     if (key.startsWith("uni:")) {
         val parts = key.split(':')
@@ -388,13 +395,14 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
         when {
             key == "cal" -> item { CalendarSection(t, today, onOpenUni = { push("uni:$it:0") }, onEdit = onEdit) }
             key == "docs" -> docsPage(t)
+            key == "dream" -> dreamPage(t, today)
             key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare)
             key.startsWith("list:") -> t.lists.firstOrNull { it.id == key.removePrefix("list:") }?.let { l -> listPage(l, onDeleted = pop) }
             key == Place.Unis.name -> uniList(t, today, query, onQuery, stage, onStage) { push("uni:$it:0") }
             key == Place.Lists.name -> checklists(t, listView, onListView, onDocs = { push("docs") }, onUni = { push("uni:$it:2") }, onList = { push("list:$it") }, onNew = onNewList)
             key == Place.Progress.name -> progressPage(t, progressView, onProgressView) { push("uni:$it:2") }
             else -> home(t, today, onCalendar = { push("cal") }, onOpen = { e -> e.custom?.let(onEdit) ?: e.uni?.let { push("uni:${it.id}:0") } },
-                onPlace = onPlace, onDocs = { push("docs") })
+                onPlace = onPlace, onDocs = { push("docs") }, onDream = { push("dream") })
         }
     }
 }
@@ -447,7 +455,7 @@ private fun CommandMenu(t: Tracker, onDismiss: () -> Unit, onRun: (String) -> Un
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val all = listOf("home" to "Home", "unis" to "Universities", "lists" to "Checklists", "progress" to "Progress", "cal" to "Calendar",
-        "docs" to "Shared documents", "settings" to "Settings", "event" to "New calendar event", "list" to "New checklist", "uni" to "Add a university",
+        "docs" to "Shared documents", "settings" to "Settings", "dream" to "Dream board", "event" to "New calendar event", "list" to "New checklist", "uni" to "Add a university",
         "import" to "Update from Excel", "export" to "Export Excel", "ics" to "Add dates to the phone calendar", "share" to "Share today's reminders") +
         t.unis.map { "uni:${it.id}:0" to it.university } + t.lists.map { "list:${it.id}" to it.title }
     val hits = all.filter { q.isBlank() || it.second.contains(q.trim(), ignoreCase = true) }.take(8)
@@ -471,10 +479,11 @@ private fun CommandMenu(t: Tracker, onDismiss: () -> Unit, onRun: (String) -> Un
 }
 
 /** Home: a full-width glass hero over a soft light, the next dates in words, and shortcuts. */
-private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> Unit, onOpen: (Event) -> Unit, onPlace: (Place) -> Unit, onDocs: () -> Unit) {
+private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> Unit, onOpen: (Event) -> Unit, onPlace: (Place) -> Unit, onDocs: () -> Unit, onDream: () -> Unit) {
     val events = t.events(today)
     val next = events.firstOrNull { it.state != EventState.DONE && it.date >= today }
     item { Hero(t, today, next) }
+    item { DreamStrip(t, today, onDream) }
     item {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Text("Coming up", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -499,10 +508,9 @@ private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> U
     item { Text("Quick access", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Shortcut(Modifier.weight(1f), Icons.Filled.AccountBalance, "Universities") { onPlace(Place.Unis) }
+            // Universities and Progress are on the bar already; these are the two places it doesn't reach.
             Shortcut(Modifier.weight(1f), Icons.Filled.Description, "Documents", onDocs)
             Shortcut(Modifier.weight(1f), Icons.Filled.CalendarMonth, "Calendar", onCalendar)
-            Shortcut(Modifier.weight(1f), Icons.Filled.BarChart, "Progress") { onPlace(Place.Progress) }
         }
     }
     val warnings = t.expiryWarnings()

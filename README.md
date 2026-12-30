@@ -91,6 +91,7 @@ On first launch you choose what the app is for: the study roadmap, university ap
 - **Documents:** a shared vault, where updating a document updates every university that uses it. Expiry warnings check documents against the semester start (the passport needs 12 more months).
 - **Universities:** a checklist per university, readiness %, and a status pipeline including fixes and interviews.
 - **Home:** overall progress, the next dates with a countdown, and shortcuts. The tracker has its own bar: Home, Universities, + (add an event, checklist or university), Checklists, Progress.
+- **Dream board:** photos of popular study destinations ship inside the app (free-licence photos from Wikimedia Commons, credited in the app). Pick your countries, add your own pictures from the phone, write down why you're doing this, and count down to the semester start. Your pictures stay in the app's private folder and are not included in backups.
 - **Your own:** add universities by hand, make checklists ("Visa and funds"), add calendar events with their own reminders, and change any university date.
 - **Calendar:** a month grid with your events plus VPD order dates, portal openings, targets and hard deadlines. Reminders follow your cadence (14, 7, 3 and 1 days before) until you mark the application submitted. Export to `.ics` for any calendar app.
 - **Quests:** the next application step stays on the Quests screen every day.

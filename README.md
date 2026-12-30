@@ -87,10 +87,18 @@ The graduation-cap icon opens a tracker for university applications, starting wi
 
 On first launch you choose what the app is for: the study roadmap, university applications, or both. You can change it any time in Settings.
 
+### Get started with the tracker
+
+1. **Get the template:** download [APPLICATION_TRACKER_TEMPLATE.xlsx](APPLICATION_TRACKER_TEMPLATE.xlsx), or tap **Get the Excel template** in the tracker (also in its Settings). The rows in it are fictional examples that show the format.
+2. **Fill it in:** replace the examples with your profile, documents and shortlisted universities, in Excel, Google Sheets or LibreOffice. Keep the sheet and column names; every column is explained in [TRACKER-SPEC.md](spec/admissions/TRACKER-SPEC.md).
+3. **Import it:** tap **Import workbook**. The app checks the file and lists anything it can't read. Changed your sheet later? **Update from Excel** merges it and keeps what you edited in the app.
+
+No workbook? Tap **Start from scratch** and add universities with +.
+
 - **Import:** import your shortlist workbook ([template and format](spec/admissions/TRACKER-SPEC.md)).
 - **Documents:** a shared vault, where updating a document updates every university that uses it. Expiry warnings check documents against the semester start (the passport needs 12 more months).
 - **Universities:** a checklist per university, readiness %, and a status pipeline including fixes and interviews.
-- **Home:** overall progress, the next dates with a countdown, and shortcuts. The tracker has its own bar: Home, Universities, + (add an event, checklist or university), Checklists, Progress.
+- **Home:** overall progress, the next dates with a countdown, and shortcuts. The tracker has its own floating bar: Home, Universities, + (add an event, checklist or university), Checklists, Progress.
 - **Dream board:** photos of popular study destinations ship inside the app (free-licence photos from Wikimedia Commons, credited in the app). Pick your countries, add your own pictures from the phone, write down why you're doing this, and count down to the semester start. Your pictures stay in the app's private folder and are not included in backups.
 - **Your own:** add universities by hand, make checklists ("Visa and funds"), add calendar events with their own reminders, and change any university date.
 - **Calendar:** a month grid with your events plus VPD order dates, portal openings, targets and hard deadlines. Reminders follow your cadence (14, 7, 3 and 1 days before) until you mark the application submitted. Export to `.ics` for any calendar app.

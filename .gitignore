@@ -22,3 +22,6 @@ xcuserdata/
 /*.xlsx
 /*.xls
 /*.csv
+
+# ...except the public template, which holds fictional sample data only
+!/APPLICATION_TRACKER_TEMPLATE.xlsx

@@ -60,8 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
@@ -258,6 +257,10 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
         val t = tracker ?: return@rememberFileSaverLauncher
         f?.let { scope.launch { it.write(TrackerExport.xlsx(t, today)) } }
     }
+    // The blank-ish workbook to fill in: fictional sample rows that show the format (see APPLICATION_TRACKER_TEMPLATE.xlsx).
+    val templateSaver = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { f ->
+        f?.let { scope.launch { it.write(TrackerExport.xlsx(io.github.luffy016.apply.TrackerTemplate.sample, today)) } }
+    }
     val icsSaver = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { f ->
         val t = tracker ?: return@rememberFileSaverLauncher
         f?.let { scope.launch { it.write(TrackerExport.ics(t, today).encodeToByteArray()) } }
@@ -290,6 +293,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                 "uni" -> addUni = true
                 "import" -> importer.launch()
                 "export" -> xlsxSaver.launch("Germany_App_Tracker", "xlsx")
+                "template" -> templateSaver.launch("APPLICATION_TRACKER_TEMPLATE", "xlsx")
                 "ics" -> icsSaver.launch("application-deadlines", "ics")
                 "share" -> shareToday(t)
                 else -> push(cmd)
@@ -337,18 +341,14 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                 }
             }
         }, bottomBar = {
-            if (t != null && top == null) NavigationBar(windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)) {
-                Place.entries.forEachIndexed { i, p ->
-                    if (i == 2) AddButton(open = adding) { adding = true }
-                    NavigationBarItem(selected = place == p, onClick = { place = p }, icon = { Icon(p.icon, contentDescription = null) },
-                        label = { Text(p.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
-                }
-            }
+            if (t != null && top == null) io.github.luffy016.roottoreal.ui.FloatingBar(Place.entries.map { it.icon to it.label }, place.ordinal,
+                onSelect = { place = Place.entries[it] }, center = { AddButton(open = adding) { adding = true } }, centerAt = 2)
         }) { pad ->
             if (t == null) {
                 EmptyState(Modifier.padding(pad), "Track your university applications",
                     "Import your shortlist workbook (.xlsx), or start from scratch and add universities by hand. Everything is worked out on this device; nothing is uploaded.") {
                     Button(onClick = { importer.launch() }, Modifier.padding(top = 16.dp)) { Label("Import workbook") }
+                    OutlinedButton(onClick = { templateSaver.launch("APPLICATION_TRACKER_TEMPLATE", "xlsx") }) { Label("Get the Excel template") }
                     TextButton(onClick = { TrackerStore.save(Tracker(schemaVersion = "1.1")) }) { Label("Start from scratch") }
                 }
                 if (importing) SkeletonList(Modifier.padding(pad).background(Background))
@@ -366,7 +366,8 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                                 Page(key, t, today, pad, query, { query = it }, stage, { stage = it }, listView, { listView = it }, progressView, { progressView = it },
                                     push = ::push, pop = ::pop, onEdit = { editing = it }, onPlace = { place = it }, onNewList = { newList = MyList(t.newListId(), "") },
                                     onImport = { importer.launch() }, onExport = { xlsxSaver.launch("Germany_App_Tracker", "xlsx") },
-                                    onIcs = { icsSaver.launch("application-deadlines", "ics") }, onShare = { shareToday(t) })
+                                    onIcs = { icsSaver.launch("application-deadlines", "ics") }, onShare = { shareToday(t) },
+                                    onTemplate = { templateSaver.launch("APPLICATION_TRACKER_TEMPLATE", "xlsx") })
                             }
                         }
                     }
@@ -382,7 +383,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
 private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, query: String, onQuery: (String) -> Unit, stage: Int, onStage: (Int) -> Unit,
                  listView: Int, onListView: (Int) -> Unit, progressView: Int, onProgressView: (Int) -> Unit, push: (String) -> Unit, pop: () -> Unit,
                  onEdit: (CustomEvent) -> Unit, onPlace: (Place) -> Unit, onNewList: () -> Unit,
-                 onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit) {
+                 onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit) {
     val list = Modifier.fillMaxSize().padding(pad)
     val home = key == Place.Home.name || key == "dream"
     val edge = PaddingValues(start = 16.dp, end = 16.dp, top = if (home) 0.dp else 8.dp, bottom = 32.dp)
@@ -396,7 +397,7 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
             key == "cal" -> item { CalendarSection(t, today, onOpenUni = { push("uni:$it:0") }, onEdit = onEdit) }
             key == "docs" -> docsPage(t)
             key == "dream" -> dreamPage(t, today)
-            key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare)
+            key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare, onTemplate = onTemplate)
             key.startsWith("list:") -> t.lists.firstOrNull { it.id == key.removePrefix("list:") }?.let { l -> listPage(l, onDeleted = pop) }
             key == Place.Unis.name -> uniList(t, today, query, onQuery, stage, onStage) { push("uni:$it:0") }
             key == Place.Lists.name -> checklists(t, listView, onListView, onDocs = { push("docs") }, onUni = { push("uni:$it:2") }, onList = { push("list:$it") }, onNew = onNewList)
@@ -418,7 +419,7 @@ private fun RowScope.AddButton(open: Boolean, onClick: () -> Unit) {
     val turn by animateFloatAsState(if (open) 45f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium), label = "plus")
     val source = remember { MutableInteractionSource() }
     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(56.dp).shadow(12.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape).background(Gold)
+        Box(Modifier.size(48.dp).shadow(8.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape).background(Gold)
             .focusRing(source, CircleShape, 3.dp).clickable(source, ripple(), onClick = onClick), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Add, contentDescription = if (open) "Close" else "Add", tint = Looks.look.onHighlight, modifier = Modifier.graphicsLayer { rotationZ = turn })
         }
@@ -456,7 +457,7 @@ private fun CommandMenu(t: Tracker, onDismiss: () -> Unit, onRun: (String) -> Un
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val all = listOf("home" to "Home", "unis" to "Universities", "lists" to "Checklists", "progress" to "Progress", "cal" to "Calendar",
         "docs" to "Shared documents", "settings" to "Settings", "dream" to "Dream board", "event" to "New calendar event", "list" to "New checklist", "uni" to "Add a university",
-        "import" to "Update from Excel", "export" to "Export Excel", "ics" to "Add dates to the phone calendar", "share" to "Share today's reminders") +
+        "import" to "Update from Excel", "template" to "Get the Excel template", "export" to "Export Excel", "ics" to "Add dates to the phone calendar", "share" to "Share today's reminders") +
         t.unis.map { "uni:${it.id}:0" to it.university } + t.lists.map { "list:${it.id}" to it.title }
     val hits = all.filter { q.isBlank() || it.second.contains(q.trim(), ignoreCase = true) }.take(8)
     AlertDialog(onDismissRequest = onDismiss, confirmButton = {}, title = null, text = {

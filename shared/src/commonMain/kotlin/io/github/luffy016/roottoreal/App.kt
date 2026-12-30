@@ -26,8 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -168,15 +166,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                 IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             }
         }, bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach {
-                    NavigationBarItem(
-                        selected = tab == it, onClick = { tab = it },
-                        icon = { Icon(it.icon, contentDescription = null) },
-                        label = { Text(it.label) },
-                    )
-                }
-            }
+            io.github.luffy016.roottoreal.ui.FloatingBar(Tab.entries.map { it.icon to it.label }, tab.ordinal, onSelect = { tab = Tab.entries[it] })
         }) { pad ->
             val today by vm.today.collectAsState()
             val loaded by vm.loaded.collectAsState()

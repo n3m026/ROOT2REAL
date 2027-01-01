@@ -23,7 +23,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "ROOT2REAL"
-            packageVersion = "0.10.0"
+            packageVersion = "0.10.1"
             description = "Your roadmap as a daily dungeon run. Offline; your data stays on this computer."
             vendor = "ROOT//TO//REAL contributors"
             windows { menuGroup = "ROOT2REAL"; upgradeUuid = "2f6c0d3e-7d0b-4a3e-9d55-6a1c9b1e0f42" }

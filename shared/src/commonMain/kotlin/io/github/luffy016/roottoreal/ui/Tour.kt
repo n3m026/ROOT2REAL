@@ -37,7 +37,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -119,6 +120,8 @@ fun SwigoTour(step: Int, modifier: Modifier, onTab: (Tab) -> Unit, onStep: (Int)
             colors = CardDefaults.cardColors(containerColor = CardRaised),
         ) {
             Column(Modifier.padding(16.dp)) {
+                // Tall stops (the look picker on a small or zoomed screen) scroll; the buttons below always stay in view.
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.Top) {
                     AnimatedContent(stop.pose, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pose") { pose ->
                         SwigoPortrait(pose, 104.dp, description = "SWIGO")
@@ -137,13 +140,12 @@ fun SwigoTour(step: Int, modifier: Modifier, onTab: (Tab) -> Unit, onStep: (Int)
                 if (stop.widgetButton) OutlinedButton(onClick = { io.github.luffy016.roottoreal.Env.platform.pinWidget() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text("Add SWIGO to my home screen")
                 }
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!last) TextButton(onClick = onDone) { Label("Skip tour") }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
-                        STOPS.indices.forEach { i ->
-                            Box(Modifier.padding(2.dp).size(if (i == step) 8.dp else 6.dp).background(if (i == step) Gold else Border, CircleShape))
-                        }
-                    }
+                    // A count, not dots: with 17 stops the dots ran under the buttons on narrow screens.
+                    Text("${step + 1} / ${STOPS.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Button(onClick = { if (last) onDone() else onStep(step + 1) }) { Text(if (last) "Let's go!" else "Next") }
                 }
             }

@@ -126,7 +126,7 @@ Each requirement is atomic and testable. **MUST** requirements are needed for v1
 | FOC-06 | Mode semantics MUST follow [08-block-it.md](08-block-it.md) §3. No mode may prevent disabling the service, uninstalling the app, calling emergency services or using system UI. |
 | FOC-07 | Each blocked attempt MUST be logged (package, instant, action), with no other screen content collected. |
 | FOC-08 | If enforcement is lost mid-session (service disabled, Advanced Protection), the session MUST be marked accordingly and the user told. |
-| FOC-09 | The accessibility service MUST be configured to receive window-state events only, with window content retrieval disabled. |
+| FOC-09 | The accessibility service MAY retrieve window content only to find the front app from the window list and, in the apps of an enabled Reels or Shorts block, to find those players by view id. It MUST NOT read text or store anything it sees, and MUST NOT cover the lock screen or system UI. |
 
 ### 2.9 Notifications (NOT)
 
@@ -230,7 +230,7 @@ Each requirement is atomic and testable. **MUST** requirements are needed for v1
 | SEC-04 | Attachments: allowed types are images, PDF and plain text. 25 MiB per file, 2 GiB total by default. They're opened read-only through a FileProvider scoped to the attachments directory. |
 | SEC-05 | Release builds are minified, signed with a key kept outside the repository, and use dependency verification. |
 | PRIV-01 | No analytics, advertising or tracking SDKs. No network permission in v1.0 (D5). |
-| PRIV-02 | The accessibility service processes package names only, never stores screen content, and is active only during sessions. Disclosure and consent meet Google Play's policy text. |
+| PRIV-02 | The accessibility service processes package names and, for Reels and Shorts blocks, player view ids in those apps only. It never reads text or stores screen content. It acts during focus sessions, Earn your scroll and Reels/Shorts blocks the user turned on. Disclosure and consent meet Google Play's policy text. |
 | PRIV-03 | Crash reports are only shared by the user, explicitly (copy or share a diagnostic report). |
 
 ### 4.4 Accessibility (A11Y)

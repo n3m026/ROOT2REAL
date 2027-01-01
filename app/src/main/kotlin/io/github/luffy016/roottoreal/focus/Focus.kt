@@ -23,6 +23,18 @@ import kotlinx.coroutines.launch
 
 enum class FocusMode { NORMAL, STRICT, IRON }
 
+/**
+ * The short-video players BLOCK//IT can close while the rest of the app keeps working, found by their view ids.
+ * Ids change with app updates, so each feed lists the current and older ones (from other open-source blockers'
+ * dumps); an id that no longer exists matches nothing. Ids seen outside the players (YouTube's reel_time_bar) stay out.
+ */
+enum class Feed(val key: String, val label: String, val packages: Set<String>, val ids: List<String>) {
+    REELS("feed.reels", "Reels", setOf("com.instagram.android"),
+        listOf("clips_viewer_view_pager", "clips_viewer_container", "clips_view_pager", "clips_viewer_fragment_container", "clips_viewer_pager")),
+    SHORTS("feed.shorts", "Shorts", setOf("com.google.android.youtube", "app.revanced.android.youtube", "app.morphe.android.youtube"),
+        listOf("reel_recycler", "reel_player_page_container", "reel_watch_player")),
+}
+
 /** What the accessibility service needs per event, kept in memory-cheap SharedPreferences (08-block-it §7, concurrency). */
 data class ActiveFocus(val id: Long, val mode: FocusMode, val startAt: Long, val endAt: Long, val apps: Set<String>) {
     fun running(now: Long = System.currentTimeMillis()) = now < endAt
@@ -32,7 +44,32 @@ object Focus {
     private const val PREFS = "focus"
     const val IRON_COOLDOWN_MS = 3 * 60_000L
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    internal fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Turning a protection off waits this long, so a weak moment passes. A commitment, not a lock: it does turn off. */
+    const val COOL_OFF_MS = 3 * 60_000L
+
+    /** On, or still on while a turn-off waits out [COOL_OFF_MS]. */
+    fun guard(ctx: Context, key: String): Boolean {
+        val p = prefs(ctx)
+        if (!p.getBoolean(key, false)) return false
+        val at = p.getLong("$key.offAt", 0)
+        if (at != 0L && System.currentTimeMillis() >= at) { p.edit().putBoolean(key, false).remove("$key.offAt").apply(); return false }
+        return true
+    }
+
+    /** When a waiting turn-off happens, or null. */
+    fun offAt(ctx: Context, key: String): Long? = prefs(ctx).getLong("$key.offAt", 0).takeIf { it > 0 && guard(ctx, key) }
+
+    /** On at once. Off only after [COOL_OFF_MS]; turning it on again meanwhile cancels the wait. */
+    fun setGuard(ctx: Context, key: String, on: Boolean) {
+        val p = prefs(ctx)
+        if (on) p.edit().putBoolean(key, true).remove("$key.offAt").apply()
+        else if (guard(ctx, key) && !p.contains("$key.offAt")) p.edit().putLong("$key.offAt", System.currentTimeMillis() + COOL_OFF_MS).apply()
+    }
+
+    /** Reels and Shorts blocks: always on once chosen, with or without a focus session. */
+    fun blockedFeeds(ctx: Context) = Feed.entries.filter { guard(ctx, it.key) }
 
     fun active(ctx: Context): ActiveFocus? {
         val p = prefs(ctx)
@@ -44,10 +81,9 @@ object Focus {
     fun setChosenApps(ctx: Context, apps: Set<String>) = prefs(ctx).edit().putStringSet("chosen", apps).apply()
 
     /** "Earn your scroll": the chosen apps ask for a quest first, every day until one is done. Off unless turned on. */
-    fun earn(ctx: Context) = prefs(ctx).getBoolean("earn", false)
+    fun earn(ctx: Context) = guard(ctx, "earn")
     /** Strict: no "Open anyway" on the earn screen. */
-    fun earnStrict(ctx: Context) = prefs(ctx).getBoolean("earnStrict", false)
-    fun setEarn(ctx: Context, on: Boolean, strict: Boolean) = prefs(ctx).edit().putBoolean("earn", on).putBoolean("earnStrict", strict).apply()
+    fun earnStrict(ctx: Context) = guard(ctx, "earnStrict")
 
     fun serviceEnabled(ctx: Context): Boolean {
         val me = ComponentName(ctx, BlockItService::class.java)

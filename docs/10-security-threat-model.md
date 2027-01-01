@@ -110,7 +110,7 @@ flowchart LR
 
 | Threat | Mitigation |
 |---|---|
-| Over-collection (screen content, keystrokes) | Window-state events only, `canRetrieveWindowContent = false`. Only package names are processed, and only during sessions |
+| Over-collection (screen content, keystrokes) | Window content is readable, but only the window list (front app) and, for enabled Reels/Shorts blocks, player view ids in those apps are looked up. No text is read, nothing seen is stored, no network permission |
 | Misuse if the app were compromised | No INTERNET permission, so even a compromised app can't send data out. Small, isolated module, reviewed separately |
 | Locking the user out (safety) | Protected packages (08 §5). No mode prevents disabling the service or uninstalling. Emergency calls always available |
 | Policy violation (misdeclaration) | `isAccessibilityTool = false`. Disclosure and consent per Play policy text |

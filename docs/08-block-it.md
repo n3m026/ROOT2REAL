@@ -17,7 +17,7 @@
 - stop the user from turning the service off, force-stopping the app or uninstalling it. Google Play forbids preventing users from disabling or uninstalling apps or services through the Accessibility API, except for parental-control and enterprise-management apps. It would also be unsafe.
 - lock the whole phone, block system UI, settings, the dialer or emergency calls;
 - work while the user's **Advanced Protection Mode** is on. On Android 17, Advanced Protection revokes Accessibility access from apps that aren't real accessibility tools. BLOCK//IT isn't one, and must never claim to be;
-- see anything other than *which app* is in front. It doesn't need to, and it is configured so it can't read window content.
+- read what you write or watch. It can see window content (needed for the Reels and Shorts blocks, §4.2), but it only uses the window list to tell which app is in front and, in Instagram and YouTube, looks for the Reels or Shorts player by view id. It reads no text and stores nothing it sees.
 
 **Therefore BLOCK//IT is a *commitment device*, not a cage.** The strength of each mode comes from friction, pre-commitment and honest consequences (session marked broken, no focus XP), not from making the phone unusable.
 
@@ -71,7 +71,7 @@ flowchart TB
     end
 
     subgraph SYS["System-bound components"]
-        SVC["BlockItAccessibilityService: window-state events only, no window content"]
+        SVC["BlockItAccessibilityService: front app from the window list, Reels/Shorts player by view id"]
         OVL["Block overlay: accessibility overlay window"]
         FGS["Foreground service specialUse (UsageStats provider only)"]
     end
@@ -99,17 +99,25 @@ interface BlockingProvider {
 
 ### 4.2 Accessibility provider (primary)
 
-Service configuration (least privilege, FOC-09):
+Service configuration (FOC-09):
 
 ```xml
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
     android:notificationTimeout="100"
     android:isAccessibilityTool="false"
     android:description="@string/blockit_service_description" />
 ```
+
+Window content is on for two reasons only:
+
+- **The front app comes from the window list**, not from the package that sent the event. Before, a heads-up notification, the notification shade or a keyboard sent an event from another package and lifted the cover. Now the cover follows the *active* window: it stays while the blocked app is in front, steps aside while system UI (shade, power menu, volume) is active, and comes back when that closes (`typeWindowsChanged`). It never shows over the lock screen, so its emergency button stays reachable.
+- **Reels and Shorts blocks.** Instagram Reels and YouTube Shorts live inside the same apps as messages and normal videos, so only the screen can tell them apart. While a block is on, the service also listens to content and scroll events (added at run time), and in those apps only looks up the players' view ids (`Feed` in Focus.kt: `clips_viewer_view_pager`, `reel_recycler` and their older names, taken from other open-source blockers' dumps). A big, visible player means Back, and Home if Back doesn't leave it after three tries. Reels inside Instagram's newer Home ("For you") are left alone, because Back there would close all of Instagram.
+
+Turning a Reels, Shorts or Earn-your-scroll block off waits 3 minutes (a second tap cancels): a commitment, not a lock.
 
 On each window-state event:
 
@@ -195,8 +203,8 @@ flowchart TD
 
 ## 8. Privacy commitments
 
-- Only package names during active sessions are processed. Only blocked-attempt events (package, instant, action) are stored.
-- No window content: `canRetrieveWindowContent = false`. No gestures, no key events, no text.
+- Processed: the front app's package name, and in Instagram and YouTube only, whether a Reels or Shorts player view id is on screen. Only blocked-attempt events during focus sessions (package, instant, action) are stored; Reels and Shorts blocks store nothing.
+- Window content is readable (§4.2), but no text is read, nothing seen is kept, and the only actions are Back and Home. No key events.
 - No network permission (D5), so nothing can leave the device.
 - The service code is small, isolated in `:platform:blocking`, and open source, so anyone can check these claims.
 

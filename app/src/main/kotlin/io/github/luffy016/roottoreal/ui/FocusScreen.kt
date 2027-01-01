@@ -83,8 +83,8 @@ private fun Setup() {
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("BLOCK//IT needs Accessibility access", style = MaterialTheme.typography.titleLarge)
-        Text("While a focus session runs, or with Earn your scroll on, BLOCK//IT uses Android's Accessibility service to see which app you open, so it can cover the apps you chose.")
-        Text("It only reads the app's name. It doesn't read what's on your screen, type or tap for you, or record anything outside focus sessions. Nothing leaves your phone: this app has no internet access.")
+        Text("BLOCK//IT uses Android's Accessibility service to cover the apps you chose (during a focus session, or with Earn your scroll on) and to send you back out of Reels and Shorts if you block them.")
+        Text("Android lets it see what's on your screen. It only uses that to tell which app is in front and, in Instagram and YouTube, whether the Reels or Shorts player is open. It reads no text, keeps nothing, and only presses Back or Home for you. Nothing leaves your phone: this app has no internet access.")
         Text("You can turn it off any time in Settings → Accessibility.")
         Button(onClick = { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth()) { Text("I agree, open settings") }
         Text("If the switch is greyed out (\"Restricted setting\"), open App info, tap ⋮ and choose \"Allow restricted settings\", then try again.", style = MaterialTheme.typography.bodySmall)
@@ -102,21 +102,18 @@ private fun Configure(onStart: (Int, FocusMode, Set<String>) -> Unit) {
     var chosen by remember { mutableStateOf(Focus.chosenApps(ctx).intersect(apps.map { it.first }.toSet())) }
     var minutes by remember { mutableStateOf(50) }
     var mode by remember { mutableStateOf(FocusMode.NORMAL) }
-    var earn by remember { mutableStateOf(Focus.earn(ctx)) }
-    var strict by remember { mutableStateOf(Focus.earnStrict(ctx)) }
+    // Ticks once a second for the turn-off countdowns; a tap refreshes it at once.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val refresh = { now = System.currentTimeMillis() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().toggleable(earn, role = Role.Switch) { earn = it; Focus.setEarn(ctx, earn, strict) }, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Earn your scroll", style = MaterialTheme.typography.labelLarge)
-                    Text("Every day, the apps below ask for a quest first. One quest unlocks them for the day.", style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(checked = earn, onCheckedChange = null)
-            }
-            if (earn) Row(Modifier.fillMaxWidth().toggleable(strict, role = Role.Checkbox) { strict = it; Focus.setEarn(ctx, earn, strict) }, verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = strict, onCheckedChange = null)
-                Text("Strict: no \"Open anyway\"", style = MaterialTheme.typography.bodyMedium)
-            }
+            Text("Always on", style = MaterialTheme.typography.labelLarge)
+            GuardRow("Block Reels", "Instagram keeps working: messages, posts and stories. Open Reels and SWIGO sends you back.", "feed.reels", now, refresh)
+            GuardRow("Block Shorts", "YouTube keeps working: search and normal videos. Open Shorts and SWIGO sends you back.", "feed.shorts", now, refresh)
+            GuardRow("Earn your scroll", "Every day, the apps below ask for a quest first. One quest unlocks them for the day.", "earn", now, refresh)
+            if (Focus.earn(ctx)) GuardRow("Strict", "No \"Open anyway\" on the earn screen.", "earnStrict", now, refresh)
+            Text("Turning any of these off takes 3 minutes. TikTok is all short videos: block the whole app below.", style = MaterialTheme.typography.bodySmall)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Duration", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,6 +136,23 @@ private fun Configure(onStart: (Int, FocusMode, Set<String>) -> Unit) {
             }
             HorizontalDivider()
         }
+    }
+}
+
+/** A protection switch: on at once, off only after a 3-minute wait that a second tap cancels. */
+@Composable
+private fun GuardRow(title: String, sub: String, key: String, now: Long, onChange: () -> Unit) {
+    val ctx = LocalContext.current
+    val offAt = Focus.offAt(ctx, key)
+    val on = Focus.guard(ctx, key) && offAt == null
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { Focus.setGuard(ctx, key, it); onChange() }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            val left = offAt?.let { maxOf(0L, (it - now) / 1000) }
+            Text(if (left != null) "Turns off in %d:%02d. Tap to keep it on.".format(left / 60, left % 60) else sub, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 

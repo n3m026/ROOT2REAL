@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Least privilege (FOC-09): window-state events only, no window content, not an accessibility tool. -->
+<!-- BLOCK//IT (BlockItService.kt, 08-block-it §4.2). Window content is on only to read which app is in front from the
+     window list and, in Instagram and YouTube, whether the Reels or Shorts player is on screen (view ids, no text).
+     Content and scroll events are added at run time only while a Reels or Shorts block is on. Not an accessibility tool. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
     android:notificationTimeout="100"
     android:isAccessibilityTool="false"
     android:description="@string/blockit_service_description" />

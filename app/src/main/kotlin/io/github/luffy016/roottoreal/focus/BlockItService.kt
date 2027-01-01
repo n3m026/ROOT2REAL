@@ -94,9 +94,11 @@ class BlockItService : AccessibilityService() {
         val pkg: String
         if (active == null) pkg = eventPkg?.takeIf { it != packageName } ?: return // no window list: go by the event, as before
         else {
-            if (active.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return // the cover itself
-            if (active.type != AccessibilityWindowInfo.TYPE_APPLICATION) { hide(); return } // shade, power menu, volume: system UI wins
-            pkg = active.root?.packageName?.toString() ?: return
+            // The cover can hold focus itself. Then the app under it decides, so Home or Recents still lift the cover.
+            val app = if (active.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) active
+                else ws.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer } ?: return
+            if (app.type != AccessibilityWindowInfo.TYPE_APPLICATION) { hide(); return } // shade, power menu, volume: system UI wins
+            pkg = app.root?.packageName?.toString() ?: return
             if (pkg == packageName) { hide(); return }
         }
         front = pkg
@@ -120,7 +122,7 @@ class BlockItService : AccessibilityService() {
         val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
         val minutes = ((f.endAt - System.currentTimeMillis()) / 60_000) + 1
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#F20B0D10")); setPadding(64, 64, 64, 64)
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#FF0B0D10")); setPadding(64, 64, 64, 64)
         }
         fun text(s: String, size: Float, color: String) = TextView(this).apply { text = s; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER; setPadding(0, 12, 0, 12) }
         box.addView(text("BLOCK//IT", 14f, "#3DDC84"))
@@ -167,6 +169,7 @@ class BlockItService : AccessibilityService() {
         backs = if (now - lastBack < 5000) backs + 1 else 1
         lastBack = now
         performGlobalAction(if (backs > 3) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
+        android.util.Log.i("BlockIt", "${feed.name} player on screen in $pkg: ${if (backs > 3) "home" else "back"} #$backs")
         if (now - lastToast > 4000) {
             lastToast = now
             Toast.makeText(this, "${feed.label} are blocked. SWIGO sent you back.", Toast.LENGTH_SHORT).show()
@@ -217,7 +220,7 @@ class BlockItService : AccessibilityService() {
 
     private fun showEarn(pkg: String, left: Int, strict: Boolean) {
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#F20B0D10")); setPadding(64, 64, 64, 64)
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#FF0B0D10")); setPadding(64, 64, 64, 64)
         }
         fun text(s: String, size: Float, color: String) = TextView(this).apply { text = s; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER; setPadding(0, 12, 0, 12) }
         box.addView(text("EARN YOUR SCROLL", 14f, "#3DDC84"))
@@ -237,17 +240,16 @@ class BlockItService : AccessibilityService() {
             text = "Phone"
             setOnClickListener { hide(); startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         })
+        // Not disabled while counting: a disabled button's grey text is unreadable on some themes, so taps are ignored instead.
         if (!strict) box.addView(Button(this).apply {
-            isEnabled = false
-            var wait = 10
+            var left = 10
             fun tick() {
-                if (overlay !== box) return
-                if (wait == 0) { text = "Open anyway"; isEnabled = true; return }
-                text = "Open anyway in ${wait--} s"
-                postDelayed(::tick, 1000)
+                if (this@BlockItService.overlay !== box) return // a bare `overlay` here is the button's own View.getOverlay()
+                text = if (left > 0) "Open anyway in $left s" else "Open anyway"
+                if (left-- > 0) postDelayed(::tick, 1000)
             }
-            tick()
-            setOnClickListener { earnOpen[pkg] = System.currentTimeMillis() + 15 * 60_000; hide() }
+            post(::tick) // runs once the cover is on screen; called now, overlay isn't this box yet and the countdown never starts
+            setOnClickListener { if (left < 0) { earnOpen[pkg] = System.currentTimeMillis() + 15 * 60_000; hide() } }
         })
         addOverlay(box)
     }

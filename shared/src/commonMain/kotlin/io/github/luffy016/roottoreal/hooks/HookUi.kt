@@ -211,7 +211,8 @@ fun PledgeQuote(p: Pledge, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().border(1.dp, Border, ContinuousShape(Radius.Small)).padding(8.dp)) {
         Text("\"${p.text}\"", style = MaterialTheme.typography.bodyMedium, color = Ink)
         Signature(p.strokes, Modifier.fillMaxWidth(0.5f).aspectRatio(3f).padding(top = 4.dp))
-        Text("Signed ${p.date}", style = MaterialTheme.typography.labelMedium, color = Muted)
+        Text("Signed " + (LocalDate.Formats.ISO.parseOrNull(p.date)?.let { "${io.github.luffy016.roottoreal.ui.shortDate(it)}, ${it.year}" } ?: p.date),
+            style = MaterialTheme.typography.labelMedium, color = Muted)
     }
 }
 

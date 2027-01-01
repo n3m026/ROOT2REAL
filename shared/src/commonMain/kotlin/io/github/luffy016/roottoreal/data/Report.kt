@@ -19,9 +19,11 @@ data class WeekReport(
 suspend fun Repo.weekReport(a: Active): WeekReport {
     val today = a.today()
     val from = today.minusDays(7)
+    // Floors: the 7 finished days before today. XP and answers: the 7 days ending today, so what you just earned shows.
+    val since = today.minusDays(6)
     val days = daysFlow(a.enrollment.id).first().filter { LocalDate.parse(it.logicalDate) >= from && LocalDate.parse(it.logicalDate) < today }
-    val xp = xpFlow().first().filter { LocalDate.parse(it.logicalDate) >= from }.sumOf { it.amount }
-    val attempts = attemptsFlow(a.enrollment.id).first().filter { LocalDate.parse(it.logicalDate) >= from }
+    val xp = xpFlow().first().filter { LocalDate.parse(it.logicalDate) >= since }.sumOf { it.amount }
+    val attempts = attemptsFlow(a.enrollment.id).first().filter { LocalDate.parse(it.logicalDate) >= since }
     val prompts = a.roadmap.questions.associate { it.id to it.prompt }
     val weak = attempts.filter { it.grade == Grade.AGAIN.name }.groupingBy { it.cardKey }.eachCount().entries
         .sortedByDescending { it.value }.take(3).mapNotNull { prompts[it.key.removeSuffix("~r")] }

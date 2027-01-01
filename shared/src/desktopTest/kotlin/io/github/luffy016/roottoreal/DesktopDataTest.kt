@@ -6,6 +6,9 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.luffy016.roottoreal.data.Repo
 import io.github.luffy016.roottoreal.data.RtrDb
+import io.github.luffy016.roottoreal.data.XpEntity
+import io.github.luffy016.roottoreal.data.weekReport
+import io.github.luffy016.rtr.minusDays
 import io.github.luffy016.rtr.DayStatus
 import io.github.luffy016.rtr.LoadResult
 import io.github.luffy016.rtr.SourceFile
@@ -22,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -56,6 +60,14 @@ class DesktopDataTest {
         assertTrue(repo.xpFlow().first().sumOf { it.amount } > 0, "ticking a quest earns XP")
         assertTrue("\"versions\"" in repo.exportArchive(), "export includes the roadmap")
         assertTrue(File(repo.backupDb("test").toString()).length() > 0, "safety copy written")
+
+        // Week report: XP from the 7 days ending today; the day before that belonged to last week's report.
+        val weekXp = repo.weekReport(repo.active()!!).xp
+        fun xpOn(key: String, amount: Int, date: kotlinx.datetime.LocalDate) =
+            XpEntity(enrollmentId = a.enrollment.id, sourceKey = key, amount = amount, reason = "test", reversesId = null, at = 0, logicalDate = date.toString())
+        db.dao().insertXp(xpOn("test:last-week", 1000, start.minusDays(7)))
+        db.dao().insertXp(xpOn("test:week-edge", 7, start.minusDays(6)))
+        assertEquals(weekXp + 7, repo.weekReport(repo.active()!!).xp, "7 days of XP, today included")
 
         // "Start again on a date" (Settings): day 1 moves to a later date, the old run is archived, nothing counts as missed.
         repo.activate(a.enrollment.versionId, start.plusDays(4), 1)

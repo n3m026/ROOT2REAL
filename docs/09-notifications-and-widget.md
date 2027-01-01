@@ -87,7 +87,7 @@ At most two recovered notifications are posted at once. Older ones are dropped.
 
 ### 2.5 Notification text
 
-Text comes from approved roadmap templates (placeholders only, RTR §13.3) or the app's defaults. Templates never contain links or actions. Each notification has at most two actions: open the relevant screen, and *Snooze 30 min* for study and recite reminders.
+Text comes from approved roadmap templates (placeholders only, RTR §13.3) or the app's defaults. Templates never contain links or actions. Each notification has at most two actions. As built (v0.9), the reminder ladder (daily reminder, 20:30, 22:00 last call) offers *Start 5 min*, which opens a 5-minute sprint on the next quest, and *Remind me at 9 pm*, which moves tonight's 20:30 reminder to 21:00. That second action only appears before 21:00 and never on the last call. The monthly Wrapped notification (the 1st, 10:00) is posted only when last month had activity.
 
 ## 3. Widget (Jetpack Glance)
 

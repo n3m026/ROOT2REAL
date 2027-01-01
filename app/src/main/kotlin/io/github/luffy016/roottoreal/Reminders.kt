@@ -23,6 +23,7 @@ import io.github.luffy016.roottoreal.hooks.snapshot
 import io.github.luffy016.rtr.DayStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.DayOfWeek
@@ -96,7 +97,8 @@ object Reminders {
         val ds = prefs(ctx).getInt("dayStart", 4 * 60)
         am.setWindow(AlarmManager.RTC, nextAt(LocalTime.of(ds / 60, ds % 60)), w, intent(ctx, "dayStart"))
         if (streakGuard(ctx)) {
-            val snoozed = ReminderPrefs.snoozedOn(LocalDate.now().toString())
+            // Same date the snooze was saved under (the preview build runs its plan PREVIEW_DAYS ahead).
+            val snoozed = ReminderPrefs.snoozedOn(LocalDate.now().plusDays(BuildConfig.PREVIEW_DAYS.toLong()).toString())
             am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(minuteTime(if (snoozed) Nudges.SNOOZED else Nudges.EVENING)), w, intent(ctx, "evening"))
             am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(minuteTime(Nudges.LAST_CALL)), w, intent(ctx, "last"))
         }
@@ -262,11 +264,16 @@ object Reminders {
         schedule(ctx)
     }
 
-    /** The 1st of the month: last month's Wrapped, if there was a plan running. */
+    /** The 1st of the month: last month's Wrapped, if there was a plan running and that month has something in it. */
     private suspend fun wrapped(ctx: Context) {
         val repo = (ctx.applicationContext as RtrApp).repo
-        if (repo.active() == null || !once(ctx, "wrapped", LocalDate.now().toString())) return
-        val month = LocalDate.now().minusMonths(1).month.name.lowercase().replaceFirstChar { it.uppercase() }
+        if (repo.active() == null) return
+        // The month the app opens when tapped (the plan's date, as in App.kt). A month of zeros isn't worth a notification.
+        val last = LocalDate.parse(repo.logicalToday().toString()).minusMonths(1).toString().take(7)
+        val active = repo.xpFlow().first().any { it.amount > 0 && it.logicalDate.startsWith(last) } ||
+            io.github.luffy016.roottoreal.hooks.Hooks.state.value.kept.any { it.startsWith(last) }
+        if (!active || !once(ctx, "wrapped", LocalDate.now().toString())) return
+        val month = LocalDate.parse("$last-01").month.name.lowercase().replaceFirstChar { it.uppercase() }
         post(ctx, 7, CHANNEL_REPORT, R.drawable.swigo_celebrating, "Your $month, wrapped", "Quests, floors, your best day and longest streak. Ready to share.", open(ctx, "wrapped"))
     }
 

@@ -45,6 +45,11 @@ class HeatWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, HeatWidget::class.java))
             if (ids.isEmpty()) return
+            mgr.updateAppWidget(ids, views(ctx))
+        }
+
+        /** The widget's views; also used by the preview build's widget gallery. */
+        internal suspend fun views(ctx: Context): RemoteViews {
             Looks.load()
             val repo = (ctx.applicationContext as RtrApp).repo
             val today = repo.logicalToday()
@@ -52,7 +57,7 @@ class HeatWidget : AppWidgetProvider() {
             val start = today.minus(today.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY).minus((WEEKS - 1) * 7, DateTimeUnit.DAY)
             val active = levels.count { it.value > 0 && it.key >= start && it.key <= today }
             val l = Looks.look
-            val views = RemoteViews(ctx.packageName, R.layout.heat_widget).apply {
+            return RemoteViews(ctx.packageName, R.layout.heat_widget).apply {
                 setTextViewText(R.id.title, if (active == 1) "1 active day in 6 months" else "$active active days in 6 months")
                 if (android.os.Build.VERSION.SDK_INT >= 31) { // the widget wears the app's look, as TodayWidget does
                     setTextColor(R.id.title, l.ink.toArgb())
@@ -64,7 +69,6 @@ class HeatWidget : AppWidgetProvider() {
                     Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("report", true),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
-            mgr.updateAppWidget(ids, views)
         }
 
         /** Monday on top, oldest week on the left; today's square is outlined. */

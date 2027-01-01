@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  * without placing it. Start with: adb shell am start -n io.github.luffy016.roottoreal.preview/io.github.luffy016.roottoreal.WidgetGallery
  */
 class WidgetGallery : Activity() {
-    private val sizes = mapOf("2x2" to (170 to 170), "4x2" to (340 to 170), "4x3" to (340 to 280), "4x4" to (340 to 450))
+    private val sizes = mapOf("2x2" to (170 to 170), "4x2" to (340 to 170), "4x3" to (340 to 280), "4x4" to (340 to 450), "heat 4x2" to (340 to 170))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,7 +25,7 @@ class WidgetGallery : Activity() {
         setContentView(ScrollView(this).apply { addView(column) })
         val dp = resources.displayMetrics.density
         CoroutineScope(Dispatchers.Main).launch {
-            withContext(Dispatchers.IO) { TodayWidget.previews(this@WidgetGallery) }.forEach { (name, rv) ->
+            withContext(Dispatchers.IO) { TodayWidget.previews(this@WidgetGallery) + ("heat 4x2" to HeatWidget.views(this@WidgetGallery)) }.forEach { (name, rv) ->
                 column.addView(TextView(this@WidgetGallery).apply { text = name; setTextColor(Color.WHITE); setPadding(0, 32, 0, 8) })
                 val (w, h) = sizes.getValue(name)
                 val box = FrameLayout(this@WidgetGallery)

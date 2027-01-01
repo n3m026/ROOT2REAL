@@ -138,7 +138,6 @@ data class Recap(
     val longest: Int, val answers: Int, val accuracy: Int?, val focusMin: Int, val topTrack: String?, val activeDays: Int,
 ) {
     val name get() = month.name.lowercase().replaceFirstChar { it.uppercase() }
-    val empty get() = activeDays == 0
 }
 
 fun recap(a: Active, year: Int, month: Month, xp: List<XpEntity>, days: List<DayRecordEntity>, attempts: List<AttemptEntity>, focus: List<FocusSessionEntity>, h: HookState): Recap {

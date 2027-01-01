@@ -177,6 +177,8 @@ fun WeekReportSheet(repo: Repo, ui: TodayUi, onDismiss: () -> Unit) {
                         Tile(Modifier.weight(1f)) { CountingText(rep.streak, MaterialTheme.typography.headlineMedium, Ember); Text("day streak", style = MaterialTheme.typography.labelMedium, color = Muted) }
                         Tile(Modifier.weight(1f)) { Text(rep.rightPct?.let { "$it%" } ?: "–", style = MaterialTheme.typography.headlineMedium); Text("right in training", style = MaterialTheme.typography.labelMedium, color = Muted) }
                     }
+                    // The picture travels without the sheet around it, so it names itself.
+                    Text("My week on ROOT//TO//REAL", style = MaterialTheme.typography.labelLarge, color = Muted, modifier = Modifier.padding(top = 8.dp))
                 }
             }
             if (rep.weak.isNotEmpty()) {

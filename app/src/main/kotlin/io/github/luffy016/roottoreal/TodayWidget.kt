@@ -128,13 +128,20 @@ class TodayWidget : AppWidgetProvider() {
 
         /** Android 12+ can tint widget views without losing their rounded shapes, so the widget wears the app's look. */
         private val themed get() = Build.VERSION.SDK_INT >= 31
-        private fun ink(ctx: Context) = if (themed) Looks.look.ink.toArgb() else ctx.getColor(R.color.swigo_ink)
-        private fun muted(ctx: Context) = if (themed) Looks.look.muted.toArgb() else ctx.getColor(R.color.swigo_muted)
-        private fun boss(ctx: Context) = if (themed) Looks.look.boss.toArgb() else ctx.getColor(R.color.swigo_crimson)
+        private fun ink(ctx: Context) = if (themed) look().ink.toArgb() else ctx.getColor(R.color.swigo_ink)
+        private fun muted(ctx: Context) = if (themed) look().muted.toArgb() else ctx.getColor(R.color.swigo_muted)
+        private fun boss(ctx: Context) = if (themed) look().boss.toArgb() else ctx.getColor(R.color.swigo_crimson)
+
+        /** The app's look, or the widget skin bought in the shop (background, ink, accent). */
+        private fun look(): io.github.luffy016.roottoreal.ui.Look = Looks.look.let { l ->
+            val skin = io.github.luffy016.roottoreal.hooks.skinColors(io.github.luffy016.roottoreal.hooks.Hooks.state.value.skin)
+            if (skin.size < 3) l else l.copy(bg = skin[0], card = skin[0], raised = skin[1].copy(alpha = 0.08f), border = skin[1].copy(alpha = 0.16f),
+                ink = skin[1], muted = skin[1].copy(alpha = 0.66f), highlight = skin[2], onHighlight = skin[0])
+        }
 
         private fun RemoteViews.paint(ctx: Context) {
             if (!themed) return // older Android keeps SWIGO's own colours (light/dark from the system)
-            val l = Looks.look
+            val l = look()
             fun csl(c: androidx.compose.ui.graphics.Color) = ColorStateList.valueOf(c.toArgb())
             fun tint(id: Int, c: androidx.compose.ui.graphics.Color) = setColorStateList(id, "setBackgroundTintList", csl(c))
             // Views missing from a layout are skipped by RemoteViews, so one painter serves all four sizes.
@@ -152,9 +159,11 @@ class TodayWidget : AppWidgetProvider() {
             listOf(R.id.a_session, R.id.a_complete).forEach { tint(it, l.highlight); setTextColor(it, l.onHighlight.toArgb()) }
         }
 
-        /** Grey until today's first quest is done, as in the app. */
-        private fun RemoteViews.streak(text: String, lit: Boolean) {
-            setTextViewText(R.id.streak_lit, text); setTextViewText(R.id.streak_dim, text)
+        /** Grey until today's first quest is done, as in the app; after 8 pm an hourglass shows the streak is running out. */
+        private fun RemoteViews.streak(text: String, d: WidgetData, ends: Boolean = false) {
+            val lit = d.streakLit
+            setTextViewText(R.id.streak_lit, text); setTextViewText(R.id.streak_dim, if (d.streakEnds == null) text else "\u2009" + text + if (ends) " · ${d.streakEnds}" else "")
+            setTextViewCompoundDrawablesRelative(R.id.streak_dim, if (d.streakEnds == null) 0 else R.drawable.swigo_hourglass, 0, 0, 0)
             setViewVisibility(R.id.streak_lit, if (lit) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.streak_dim, if (lit) View.GONE else View.VISIBLE)
         }
@@ -162,7 +171,7 @@ class TodayWidget : AppWidgetProvider() {
         private fun RemoteViews.header(d: WidgetData) {
             // Where you are in the world: day and castle.
             setTextViewText(R.id.day, d.dayLabel + (d.stage?.let { "  ·  $it" } ?: "")); setTextViewText(R.id.level, "LV ${d.level}")
-            streak("${d.streak} day streak", d.streakLit)
+            streak("${d.streak} day streak", d, ends = true)
         }
 
         private val ROWS = listOf(
@@ -197,13 +206,13 @@ class TodayWidget : AppWidgetProvider() {
         }
 
         // ---- layouts ----
-        private fun small(ctx: Context, d: WidgetData) = base(ctx, R.layout.swigo_small, d).apply { streak("${d.streak}", d.streakLit) }
+        private fun small(ctx: Context, d: WidgetData) = base(ctx, R.layout.swigo_small, d).apply { streak("${d.streak}", d) }
 
         private fun medium(ctx: Context, d: WidgetData) = base(ctx, R.layout.swigo_medium, d).apply {
             setTextViewText(R.id.day, d.dayLabel); setTextViewText(R.id.pct, d.dayPctLabel)
             setProgressBar(R.id.day_bar, 100, d.dayPct, false)
             setTextViewText(R.id.count, "${d.done} / ${d.count}"); setTextViewText(R.id.xp, io.github.luffy016.roottoreal.ui.grouped(d.xp))
-            streak("${d.streak}", d.streakLit)
+            streak("${d.streak}", d)
             setTextViewText(R.id.next, "NEXT: ${d.next}")
         }
 

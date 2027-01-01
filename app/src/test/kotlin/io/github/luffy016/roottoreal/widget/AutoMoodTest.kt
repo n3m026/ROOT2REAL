@@ -20,4 +20,10 @@ class AutoMoodTest {
         assertEquals("celebrating", m(23, done = 4, cleared = true, celebrating = true))
         assertEquals("focused", m(22, focusing = true))
     }
+
+    @Test fun awayDays() {
+        assertEquals("comeback", autoMood(false, false, 10, false, 0, false, away = 3)) // still waiting at the door
+        assertEquals("sleepy", autoMood(false, false, 10, false, 0, false, away = 7)) // stopped nagging
+        assertEquals("happy", autoMood(false, false, 10, false, 1, false, away = 7)) // back: done today wins
+    }
 }

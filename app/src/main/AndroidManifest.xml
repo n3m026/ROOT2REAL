@@ -66,6 +66,22 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_board_info" />
         </receiver>
 
+        <receiver android:name=".HeatWidget" android:exported="true" android:label="@string/heat_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_heat_info" />
+        </receiver>
+
+        <!-- Share cards: one PNG in the cache, readable only by the app the user picks in the share sheet. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
+
         <receiver android:name=".TodayWidget" android:exported="true" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

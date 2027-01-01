@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import io.github.luffy016.roottoreal.data.Repo
 import java.lang.ref.WeakReference
 
@@ -25,7 +26,7 @@ class AndroidPlatform(private val ctx: Context) : Platform {
     override suspend fun seed(repo: Repo) = PreviewSeed.run(ctx, repo)
 
     override val hasWidget = true
-    override fun refreshWidget() { TodayWidget.refresh(ctx); BoardWidget.refresh(ctx) }
+    override fun refreshWidget() { TodayWidget.refresh(ctx); BoardWidget.refresh(ctx); HeatWidget.refresh(ctx) }
     override fun pinWidget(board: Boolean) {
         val mgr = ctx.getSystemService(AppWidgetManager::class.java)
         if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(ComponentName(ctx, if (board) BoardWidget::class.java else TodayWidget::class.java), null, null)
@@ -35,6 +36,21 @@ class AndroidPlatform(private val ctx: Context) : Platform {
     override fun share(text: String) {
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
         ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    /** The picture goes to the share sheet through a FileProvider; the user picks the app, nothing is posted by us. */
+    override suspend fun shareImage(image: androidx.compose.ui.graphics.ImageBitmap, text: String): String? {
+        val file = java.io.File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("rtr-share.png")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val bmp = image.asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }
+            file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".share", file)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/png")
+            .putExtra(android.content.Intent.EXTRA_STREAM, uri).putExtra(android.content.Intent.EXTRA_TEXT, text)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = android.content.ClipData.newRawUri(null, uri)
+        ctx.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        return null
     }
     override fun requestNotificationPermission() {
         val a = activity?.get() ?: return

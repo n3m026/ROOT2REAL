@@ -1,6 +1,12 @@
 package io.github.luffy016.roottoreal.data
 
 import io.github.luffy016.roottoreal.store
+import io.github.luffy016.roottoreal.hooks.Hooks
+import io.github.luffy016.roottoreal.hooks.Rewards
+import io.github.luffy016.roottoreal.hooks.afterActivity
+import io.github.luffy016.roottoreal.hooks.chest
+import io.github.luffy016.roottoreal.hooks.keepDay
+import kotlinx.coroutines.flow.first
 
 import io.github.luffy016.rtr.Answers
 import io.github.luffy016.rtr.Differ
@@ -74,6 +80,8 @@ data class UpdatePlan(val diff: RoadmapDiff, val changedCompleted: List<String>)
     val journal: List<JournalEntity> = emptyList(), val pauses: List<PauseEntity> = emptyList(),
     /** The admissions tracker (JSON), when there is one. Left out otherwise, so older app versions can still read the file. */
     val tracker: String? = null,
+    /** Coins, freezes, cosmetics, kept days and the pledge (JSON); left out until there are any. */
+    val hooks: String? = null,
 )
 
 /** The app's clock. Preview builds run it ahead (and pin it while seeding); real builds use the device time. */
@@ -82,9 +90,17 @@ object SimClock {
     fun now(): Instant = pinned ?: (Clock.System.now() + Env.platform.previewDays.days)
 }
 
-/** Closed days as streak records, plus today once a quest is done today (the streak grows on the first tick). */
-fun Active.streakRecords(days: List<DayRecordEntity>, doneToday: Boolean): List<io.github.luffy016.rtr.DayRecord> =
-    io.github.luffy016.rtr.Streaks.withToday(days.map { io.github.luffy016.rtr.DayRecord(LocalDate.parse(it.logicalDate), it.day, DayResult.valueOf(it.result), it.requiredDone, it.requiredTotal) }, today(), doneToday)
+fun DayRecordEntity.record() = io.github.luffy016.rtr.DayRecord(LocalDate.parse(logicalDate), day, DayResult.valueOf(result), requiredDone, requiredTotal)
+
+/**
+ * Closed days as streak records, plus today once a quest is done today (the streak grows on the first tick) or the
+ * day is kept by focus. Kept, frozen and forgiven days are applied (Hooks.mapped).
+ */
+fun Active.streakRecords(days: List<DayRecordEntity>, doneToday: Boolean): List<io.github.luffy016.rtr.DayRecord> {
+    val h = Hooks.state.value
+    val active = doneToday || today().toString() in h.kept
+    return io.github.luffy016.rtr.Streaks.withToday(Hooks.mapped(days.map { it.record() }, h.kept, h.frozen, active), today(), active)
+}
 
 class Active(val enrollment: EnrollmentEntity, val roadmap: RtrFile, val schedule: Schedule, val plan: Plan) {
     val settings: Settings get() = roadmap.settings ?: Settings()
@@ -183,6 +199,10 @@ class Repo(private val db: RtrDb) {
             if (c.repeat != null) a = active()!! // later dates now fall on the retry
             d = d.plusDays(1)
         }
+        if (Hooks.state.value.freezes > 0) {
+            val records = dao.daysFlow(a.enrollment.id).first().map { it.record() }
+            Hooks.update { Hooks.settle(records, today, a.settings.streak.freezes, it) }
+        }
     }
 
     suspend fun mission(a: Active, date: LocalDate = a.today()): Mission = a.schedule.mission(date, a.plan, progressMap(a.enrollment.id))
@@ -194,6 +214,7 @@ class Repo(private val db: RtrDb) {
         val now = nowMs()
         val checked = checked(e)[item.instanceKey].orEmpty().joinToString(",")
         val assigned = today // work counts on the date it is done
+        var awarded = false
         db.withTransaction {
             dao.upsertProgress(listOf(TaskProgressEntity(e, item.instanceKey, Schedule.taskKeyOf(item.instanceKey), item.originDay, assigned.toString(), to.name, item.carryCount, checked, now)))
             dao.insertEvents(listOf(TaskEventEntity(enrollmentId = e, instanceKey = item.instanceKey, toState = to.name, cause = "user", at = now, logicalDate = today.toString())))
@@ -201,13 +222,23 @@ class Repo(private val db: RtrDb) {
             val awards = dao.xpByPrefix(prefix)
             val reversed = dao.xpByPrefix("rev:").mapNotNull { it.reversesId }.toSet()
             val live = awards.filter { it.id !in reversed }
-            if (to == TaskState.COMPLETED && live.isEmpty() && item.originDay >= a.plan.joinDay)
-                dao.insertXp(XpEntity(enrollmentId = e, sourceKey = prefix + (awards.size + 1), amount = Xp.forTask(item.task, a.settings.scoring),
+            if (to == TaskState.COMPLETED && live.isEmpty() && item.originDay >= a.plan.joinDay) {
+                val double = if (now < Hooks.state.value.doubleUntil) 2 else 1 // a double-XP hour from a chest
+                dao.insertXp(XpEntity(enrollmentId = e, sourceKey = prefix + (awards.size + 1), amount = Xp.forTask(item.task, a.settings.scoring) * double,
                     reason = item.task.title, reversesId = null, at = now, logicalDate = today.toString()))
+                awarded = true
+            }
             if (item.state == TaskState.COMPLETED && to != TaskState.COMPLETED)
                 live.forEach { dao.insertXp(XpEntity(enrollmentId = e, sourceKey = "rev:${it.id}", amount = -it.amount, reason = "Reopened: ${item.task.title}", reversesId = it.id, at = now, logicalDate = today.toString())) }
         }
+        if (awarded) { chest(a, "quest", "chest:$e:${item.instanceKey}", coins = Rewards.QUEST_COINS); afterActivity(a) }
     }
+
+    /** Adds a once-only XP ledger row; false when [key] was already used (chests, bonus, week chest). */
+    suspend fun ledger(a: Active, key: String, xp: Int, reason: String): Boolean =
+        dao.insertXp(XpEntity(enrollmentId = a.enrollment.id, sourceKey = key, amount = xp, reason = reason, reversesId = null, at = nowMs(), logicalDate = a.today().toString())) != -1L
+
+    suspend fun xpWith(prefix: String) = dao.xpByPrefix(prefix)
 
     suspend fun toggleCheck(a: Active, item: MissionItem, checkId: String) {
         val e = a.enrollment.id
@@ -350,7 +381,8 @@ class Repo(private val db: RtrDb) {
     suspend fun exportArchive(): String = withContext(Dispatchers.IO) {
         val versions = dao.allVersions().map { v -> VersionDump(v, readDir(v.dir).map { it.second }) }
         archiveJson.encodeToString(Archive.serializer(), Archive("rtr-progress/1", nowMs(), versions, dao.allEnrollments(),
-            dao.allProgress(), dao.allEvents(), dao.allDays(), dao.allAttempts(), dao.allOverrides(), dao.allXp(), dao.allFocus(), dao.allBlocks(), dao.allRepeats(), dao.allJournal(), dao.allPauses(), io.github.luffy016.roottoreal.apply.TrackerStore.export()))
+            dao.allProgress(), dao.allEvents(), dao.allDays(), dao.allAttempts(), dao.allOverrides(), dao.allXp(), dao.allFocus(), dao.allBlocks(), dao.allRepeats(), dao.allJournal(), dao.allPauses(), io.github.luffy016.roottoreal.apply.TrackerStore.export(),
+            Hooks.export().takeIf { Hooks.state.value != io.github.luffy016.roottoreal.hooks.HookState() }))
     }
 
     /** Parses and checks an untrusted archive without changing anything. Throws with a readable message. */
@@ -383,6 +415,7 @@ class Repo(private val db: RtrDb) {
         cache.clear()
         // Older backups have no tracker: keep the current one rather than wiping it.
         a.tracker?.let { io.github.luffy016.roottoreal.apply.TrackerStore.restore(it) }
+        a.hooks?.let(Hooks::restore)
     }
 
     // ---- BLOCK//IT ----
@@ -408,6 +441,7 @@ class Repo(private val db: RtrDb) {
             if (xp > 0) dao.insertXp(XpEntity(enrollmentId = a.enrollment.id, sourceKey = "focus:$id", amount = xp,
                 reason = "Focus session ($minutes min)", reversesId = null, at = nowMs(), logicalDate = today))
         }
+        if (a != null && completed && minutes >= 10) keepDay(a)
     }
 
     fun blockCount(id: Long) = dao.blockCount(id)

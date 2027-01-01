@@ -80,6 +80,17 @@ import androidx.compose.ui.unit.dp
 import io.github.luffy016.roottoreal.TodayUi
 import io.github.luffy016.roottoreal.data.Repo
 import io.github.luffy016.roottoreal.data.streakRecords
+import io.github.luffy016.roottoreal.data.record
+import io.github.luffy016.roottoreal.hooks.AutoplayBar
+import io.github.luffy016.roottoreal.hooks.Hooks
+import io.github.luffy016.roottoreal.hooks.MissYouCard
+import io.github.luffy016.roottoreal.hooks.PledgeCard
+import io.github.luffy016.roottoreal.hooks.RewardsTile
+import io.github.luffy016.roottoreal.hooks.dayLeft
+import io.github.luffy016.roottoreal.hooks.short
+import io.github.luffy016.rtr.plusDays
+import androidx.compose.material.icons.filled.HourglassBottom
+import kotlinx.coroutines.launch
 import io.github.luffy016.rtr.DayRecord
 import io.github.luffy016.rtr.DayResult
 import io.github.luffy016.rtr.DayStatus
@@ -97,7 +108,8 @@ import kotlinx.datetime.toLocalDateTime
 @Composable
 fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionItem, TaskState) -> Unit, onCheck: (MissionItem, String) -> Unit, onFocus: () -> Unit,
     openQuest: String? = null, onQuestOpened: () -> Unit = {},
-    onJournal: (String, Int) -> Unit = { _, _ -> }, onCamp: (Boolean, Int) -> Unit = { _, _ -> }, onBreakCamp: () -> Unit = {}, onApply: () -> Unit = {}) {
+    onJournal: (String, Int) -> Unit = { _, _ -> }, onCamp: (Boolean, Int) -> Unit = { _, _ -> }, onBreakCamp: () -> Unit = {}, onApply: () -> Unit = {},
+    onShop: () -> Unit = {}, onSprint: () -> Unit = {}, onRestart: () -> Unit = {}) {
     val m = ui.mission
     val total = ui.active.roadmap.roadmap!!.durationDays
     // null until loaded: no "LV 1, 0 XP" flash while the records arrive.
@@ -107,7 +119,13 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     val days = dayRows ?: return SkeletonList(modifier)
     val xpTotal = xp.sumOf { it.amount }
     val doneToday = m.items.any { it.done }
+    val hooks by Hooks.state.collectAsState()
+    // A day kept by 10 minutes of focus counts like a done quest for the streak.
+    val activeToday = doneToday || m.date.toString() in hooks.kept
     val streak = Streaks.current(ui.active.streakRecords(days, doneToday), ui.active.settings.streak.freezes)
+    // What one quest today keeps: the streak so far, or the one a comeback day brings back.
+    val stake = if (activeToday) streak else (Streaks.current(ui.active.streakRecords(days, true), ui.active.settings.streak.freezes) - 1).coerceAtLeast(0)
+    val (away, lastActive) = Hooks.away(days.map { it.record() }, hooks.kept)
     val titles = ui.active.settings.scoring.levelTitles
 
     val floor = when (val s = m.status) {
@@ -153,12 +171,26 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
         paused = m.status is DayStatus.Paused,
         bossInDays = (m.status as? DayStatus.Journey)?.day?.let { d -> ((d + 1)..minOf(d + 3, total)).firstOrNull(ui.active.schedule::isGate)?.let { (it - d).toLong() } })
 
+    // The cliffhanger: once the floor is cleared, a look at tomorrow.
+    val tomorrow by androidx.compose.runtime.produceState<String?>(null, cleared, m.date) {
+        if (!cleared) return@produceState
+        val t = repo.mission(ui.active, m.date.plusDays(1))
+        val d = (t.status as? DayStatus.Journey)?.day ?: return@produceState
+        value = "Tomorrow: " + if (t.dayType == "assessment") "floor $d is a boss gate" else "floor $d, " + (t.items.firstOrNull()?.task?.title ?: "a new floor")
+    }
+    // Autoplay: after a quest, the next one opens by itself in 5 seconds unless cancelled (Settings can turn it off).
+    val autoplay = remember { io.github.luffy016.roottoreal.store("ui").getBoolean("autoplay", true) }
+    var justDone by remember { mutableStateOf<String?>(null) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val tick: (MissionItem, TaskState) -> Unit = { item, to -> onState(item, to); justDone = if (to == TaskState.COMPLETED && autoplay) item.instanceKey else null }
+
     // Confetti when the last quest of the floor is ticked (not when opening an already cleared day).
     var wasCleared by remember { mutableStateOf(cleared) }
     var burst by remember { mutableStateOf(0) }
     LaunchedEffect(cleared) { if (cleared && !wasCleared) burst++; wasCleared = cleared }
     Box(modifier.fillMaxWidth()) {
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             val boss = m.dayType == "assessment"
             val level = Xp.level(xpTotal)
@@ -191,15 +223,25 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val lit = doneToday && streak > 0
-                    Tile(Modifier.weight(1f).fillMaxHeight().entrance(1), accent = if (lit) Ember.copy(alpha = 0.6f) else null, radius = Radius.Medium) {
+                    val lit = activeToday && streak > 0
+                    val shown = if (activeToday) streak else stake
+                    // After 20:00 with the streak unkept, the flame turns into an hourglass running out with the day.
+                    val hourglass = !activeToday && stake > 0 && now.hour >= 20 && m.status is DayStatus.Journey
+                    Tile(Modifier.weight(1f).fillMaxHeight().entrance(1), accent = if (lit) Ember.copy(alpha = 0.6f) else if (hourglass) Amber else null, radius = Radius.Medium) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = if (lit) Ember else Muted, modifier = Modifier.size(24.dp))
-                            CountingText(streak, Numeral.copy(fontSize = 28.sp), if (doneToday) Ink else Muted, modifier = Modifier.padding(start = 8.dp))
+                            // The flame grows with the streak: a week, a month, a hundred days.
+                            val flame = when { shown >= 100 -> 36; shown >= 30 -> 32; shown >= 7 -> 28; else -> 24 }.dp
+                            if (hourglass) Icon(Icons.Filled.HourglassBottom, contentDescription = null, tint = Amber, modifier = Modifier.size(24.dp))
+                            else Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = if (lit) Ember else Muted, modifier = Modifier.size(flame))
+                            CountingText(shown, Numeral.copy(fontSize = 28.sp), if (activeToday) Ink else Muted, modifier = Modifier.padding(start = 8.dp))
                         }
-                        // Streak alive but nothing ticked yet today: it's at risk.
-                        Text(if (streak > 0 && !doneToday) "streak at risk" else "day streak", style = MaterialTheme.typography.labelMedium,
-                            color = if (streak > 0 && !doneToday) Amber else Muted)
+                        // Streak alive but nothing ticked yet today: it's at risk (and after a miss, it can come back today).
+                        Text(when {
+                            activeToday || stake == 0 -> "day streak"
+                            hourglass -> "${ui.active.dayLeft().short()} left"
+                            away == 1 -> "comes back today"
+                            else -> "streak at risk"
+                        }, style = MaterialTheme.typography.labelMedium, color = if (!activeToday && stake > 0) Amber else Muted)
                     }
                     Tile(Modifier.weight(1f).fillMaxHeight().entrance(2), radius = Radius.Medium, onClick = onFocus) {
                         Icon(Icons.Filled.Shield, contentDescription = null, tint = Gold, modifier = Modifier.size(24.dp))
@@ -207,6 +249,8 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                         Text(if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "blocks apps" else "study timer", style = MaterialTheme.typography.labelMedium, color = Muted)
                     }
                 }
+                if (m.status !is DayStatus.NotStarted) RewardsTile(repo, ui.active, m, streak, activeToday, onShop, Modifier.entrance(3))
+                if (m.status is DayStatus.Journey) PledgeCard(ui.active, Modifier.entrance(3))
                 dayNote?.let { Text(it, color = if (boss || attempt > 0) Crimson else Amber, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp).entrance(3)) }
                 m.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(horizontal = 4.dp)) }
                 // Camp mode: on a break, or about to be; otherwise a quiet way in.
@@ -236,22 +280,29 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                         SwigoPortrait(Res.drawable.swigo_proud, 64.dp, float = false)
                         Column(Modifier.padding(start = 8.dp)) {
                             Text("Floor cleared", style = MaterialTheme.typography.titleLarge, color = Emerald)
-                            Text("+${ui.active.settings.scoring.dayCompleteBonus} XP tonight · next floor tomorrow", style = MaterialTheme.typography.bodySmall)
+                            Text(tomorrow ?: "+${ui.active.settings.scoring.dayCompleteBonus} XP tonight · next floor tomorrow", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
-            if (!cleared || m.status is DayStatus.Paused) Companion(beat, left.size, next?.task?.title)
+            // Away for a day or more: SWIGO misses you, with a one-tap way back. Otherwise his line for the day.
+            if (!activeToday && away >= 1 && m.status is DayStatus.Journey) MissYouCard(away, stake, lastActive, m.date, onSprint, onRestart)
+            else if (!cleared || m.status is DayStatus.Paused) Companion(beat, left.size, next?.task?.title)
             if (pause == null && m.status is DayStatus.Journey) TextButton(onClick = { camp = true }) { Label("Need a break? Make camp") }
             if (camp) CampDialog(canStartToday = !doneToday, maxDays = ui.active.settings.schedule.maxPauseDays, onDismiss = { camp = false }, onCamp = onCamp)
         }
         if (m.items.isEmpty()) item { Text("No quests on this floor. Enjoy the break.", Modifier.padding(vertical = 24.dp)) }
         itemsIndexed(ordered, key = { _, it -> it.instanceKey }) { i, item ->
             QuestCard(ui, item, featured = item === next, boss = m.dayType == "assessment", expanded = open == item.instanceKey,
-                onToggleOpen = { open = if (open == item.instanceKey) null else item.instanceKey }, onState, onCheck, Modifier.animateItem().entrance(4 + i))
+                onToggleOpen = { open = if (open == item.instanceKey) null else item.instanceKey }, tick, onCheck, Modifier.animateItem().entrance(4 + i))
         }
     }
     Confetti(burst, Modifier.matchParentSize())
+    val upNext = next?.takeIf { justDone != null && it.instanceKey != justDone && !cleared && open != it.instanceKey }
+    if (upNext != null) AutoplayBar(upNext.task.title, onGo = {
+        open = upNext.instanceKey; justDone = null
+        scope.launch { list.animateScrollToItem(2) } // the next quest is always the first card
+    }, onCancel = { justDone = null }, modifier = Modifier.align(Alignment.TopCenter).padding(16.dp))
     }
 }
 

@@ -83,6 +83,19 @@ object Looks {
     /** Graphite first: the owner's pick and the calmest, so it's the default. */
     val all = listOf(Graphite, Quiet, Starlight, Daylight, Forest, Dusk, Midnight)
 
+    /** Bought with coins in the shop (hooks.Rewards.LOOKS); listed in Settings once owned. */
+    val SakuraNight = Look("sakuranight", "Sakura Night", "Plum night with blossom pink and carved headings. From the shop.", true,
+        bg = Color(0xFF1A1218), card = Color(0xFF231820), raised = Color(0xFF2D1F29), border = Color(0xFF45303F),
+        ink = Color(0xFFF7ECF1), muted = Color(0xFFC2A9B6), highlight = Color(0xFFFF9EC4), onHighlight = Color(0xFF2A0F1C),
+        flame = Color(0xFFFFA26B), done = Color(0xFF8EDCB5), warn = Color(0xFFF0CB7A), boss = Color(0xFFFF7A8A),
+        glow = Color(0xFF33202D), doneSurface = Color(0xFF1A2A24), carved = true)
+    val Arcade = Look("arcade", "Neon Arcade", "Black glass, cyan light and a magenta flame. From the shop.", true,
+        bg = Color(0xFF0A0A14), card = Color(0xFF121226), raised = Color(0xFF1A1A36), border = Color(0xFF2C2C5A),
+        ink = Color(0xFFEDEBFF), muted = Color(0xFFA6A3D1), highlight = Color(0xFF3BF0FF), onHighlight = Color(0xFF041418),
+        flame = Color(0xFFFF4FD8), done = Color(0xFF5CFF9D), warn = Color(0xFFFFE066), boss = Color(0xFFFF5370),
+        glow = Color(0xFF1B1245), doneSurface = Color(0xFF0F2A1F), carved = false)
+    val shop = listOf(SakuraNight, Arcade)
+
     /** Text size choices, applied on top of the phone's own font size. */
     val textScales = listOf(0.9f to "Smaller", 1f to "Default", 1.12f to "Larger")
 
@@ -91,7 +104,7 @@ object Looks {
 
     fun load() {
         val p = store("ui")
-        look = all.firstOrNull { it.key == p.getString("look", null) } ?: Graphite
+        look = (all + shop).firstOrNull { it.key == p.getString("look", null) } ?: Graphite
         textScale = p.getFloat("textScale", 1f)
     }
 

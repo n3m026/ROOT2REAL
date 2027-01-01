@@ -108,7 +108,7 @@ internal fun chronicle(xp: List<io.github.luffy016.roottoreal.data.XpEntity>): L
 
 /** XP and streaks only: motivation, never progress or mastery (07 §1). */
 @Composable
-fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
+fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onShop: () -> Unit = {}, onStory: () -> Unit = {}) {
     if (ui == null) return EmptyState(modifier, "No hero yet", "Your level and rank start when you add a roadmap.")
     val xpRows by repo.xpFlow().collectAsState(null)
     val dayRows by repo.daysFlow(ui.active.enrollment.id).collectAsState(null)
@@ -124,6 +124,8 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
     val stats = rememberGameStats(repo, ui)
     var hall by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (hall && stats != null) return TrophyHall(stats, modifier) { hall = false }
+    var shareStreak by remember { mutableStateOf(false) }
+    val hooks by io.github.luffy016.roottoreal.hooks.Hooks.state.collectAsState()
     LazyColumn(modifier.padding(horizontal = 16.dp)) {
         item {
             // Bento: the emblem is the big tile; streak and today's XP stack beside it; trophies run full width.
@@ -138,7 +140,9 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
                     XpBar(total, Modifier.padding(top = 8.dp).fillMaxWidth())
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile(Modifier.weight(1f).fillMaxWidth().entrance(1), accent = if (doneToday && streakNow > 0) Ember.copy(alpha = 0.6f) else null) {
+                    if (shareStreak) StreakMoment(streakNow, milestone = false) { shareStreak = false }
+                    Tile(Modifier.weight(1f).fillMaxWidth().entrance(1), accent = if (doneToday && streakNow > 0) Ember.copy(alpha = 0.6f) else null,
+                        onClick = { if (streakNow > 0) shareStreak = true }) {
                         CountingText(streakNow, Numeral, if (doneToday) Ember else Muted)
                         Text("day streak", style = MaterialTheme.typography.labelMedium, color = Muted)
                         Text("best ${Streaks.longest(recs, freezes)}", style = MaterialTheme.typography.labelMedium, color = Muted)
@@ -150,6 +154,19 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
                 }
             }
             stats?.let { Box(Modifier.entrance(3)) { TrophyRow(it) { hall = true } } }
+            // Coins and SWIGO's story: the shop and the chapters unlocked by cleared floors.
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile(Modifier.weight(1f).fillMaxHeight(), radius = Radius.Medium, onClick = onShop) {
+                    Text("${hooks.coins}", style = Numeral, color = Gold)
+                    Text("coins · shop", style = MaterialTheme.typography.labelMedium, color = Muted)
+                }
+                val cleared = days.count { it.result == "COMPLETE" }
+                val unlocked = io.github.luffy016.roottoreal.hooks.Story.unlocked(cleared, ui.active.roadmap.roadmap!!.durationDays)
+                Tile(Modifier.weight(1f).fillMaxHeight(), radius = Radius.Medium, onClick = onStory, accent = if (unlocked > hooks.chapters) Gold else null) {
+                    Text("$unlocked/${io.github.luffy016.roottoreal.hooks.Story.CHAPTERS.size}", style = Numeral, color = Ink)
+                    Text(if (unlocked > hooks.chapters) "new chapter" else "SWIGO's story", style = MaterialTheme.typography.labelMedium, color = if (unlocked > hooks.chapters) Gold else Muted)
+                }
+            }
             Text("Quests, answers and focus earn XP. It measures effort, not skill.",
                 style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
             Text("The road of ranks", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
@@ -192,7 +209,7 @@ fun ChampionshipScreen(repo: Repo, ui: TodayUi?, modifier: Modifier) {
 
 /** Progress, performance and mastery, each from its own records (PRG-03). */
 @Composable
-fun ProgressScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onReport: () -> Unit = {}) {
+fun ProgressScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onReport: () -> Unit = {}, onWrapped: (Int, kotlinx.datetime.Month) -> Unit = { _, _ -> }) {
     if (ui == null) return EmptyState(modifier, "No stats yet", "Your progress shows up here once you've started.")
     val e = ui.active.enrollment.id
     val progress by repo.progressFlow(e).collectAsState(emptyList())
@@ -253,6 +270,27 @@ fun ProgressScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onReport: () ->
                     Column(Modifier.padding(start = 8.dp)) {
                         Text("Week report", style = MaterialTheme.typography.titleMedium)
                         Text("Your last 7 days", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                }
+            }
+            // The year at a glance, and the month as a story (Wrapped).
+            val xpAll by repo.xpFlow().collectAsState(emptyList())
+            val hooks by io.github.luffy016.roottoreal.hooks.Hooks.state.collectAsState()
+            val perDay = remember(xpAll) { io.github.luffy016.roottoreal.hooks.xpByDay(xpAll) }
+            val levels = remember(perDay, hooks.kept) { io.github.luffy016.roottoreal.hooks.heatLevels(perDay, hooks.kept) }
+            Tile(Modifier.fillMaxWidth().padding(top = 8.dp), radius = Radius.Medium) {
+                Text("Last 12 months", style = MaterialTheme.typography.titleSmall)
+                io.github.luffy016.roottoreal.hooks.YearHeatmap(levels, today, Modifier.padding(top = 8.dp))
+                Text("${levels.count { it.value > 0 }} active days", style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.padding(top = 4.dp))
+            }
+            val (wy, wm, whole) = io.github.luffy016.roottoreal.hooks.wrappedMonth(today) { y, mo -> perDay.any { (d, x) -> d.year == y && d.month == mo && x > 0 } }
+            val monthName = wm.name.lowercase().replaceFirstChar { it.uppercase() }
+            Tile(Modifier.fillMaxWidth().padding(top = 8.dp), radius = Radius.Medium, onClick = { onWrapped(wy, wm) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SwigoPortrait(Res.drawable.swigo_proud, 48.dp, float = false)
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(if (whole) "$monthName Wrapped" else "$monthName so far", style = MaterialTheme.typography.titleMedium)
+                        Text("Your month as a story, ready to share", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                 }
             }

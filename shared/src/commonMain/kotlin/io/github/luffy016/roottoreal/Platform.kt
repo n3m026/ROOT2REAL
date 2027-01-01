@@ -34,6 +34,11 @@ interface Platform {
     fun scheduleReminders() {}
     /** The system share sheet (WhatsApp, email, …) with [text] ready to send; the user sends it, the app never does. */
     fun share(text: String) {}
+    /**
+     * The share sheet with a picture (streak, cleared boss, week, Wrapped) and [text]; the user picks where it goes.
+     * Returns a note to show when there is no share sheet (desktop saves the file instead).
+     */
+    suspend fun shareImage(image: androidx.compose.ui.graphics.ImageBitmap, text: String): String? { share(text); return null }
     /** Ask the OS for permission to show notifications, if it needs asking. */
     fun requestNotificationPermission() {}
     /** Shows one of each SWIGO notification now; false if notifications are off or unsupported. */

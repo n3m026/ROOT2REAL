@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.drawWithContent
+import io.github.luffy016.roottoreal.hooks.drawOutfit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -34,15 +37,20 @@ fun rememberReducedMotion(): Boolean {
 
 /**
  * SWIGO in the app, using the same rendered poses as the widget. [float] makes her drift gently; the offset is
- * applied in the draw layer, so the surrounding screen never recomposes per frame.
+ * applied in the draw layer, so the surrounding screen never recomposes per frame. She wears the [outfit] chosen in
+ * the shop; [dusty] greys her out after days away.
  */
 @Composable
-fun SwigoPortrait(pose: org.jetbrains.compose.resources.DrawableResource, size: Dp, modifier: Modifier = Modifier, float: Boolean = true, description: String? = null) {
+fun SwigoPortrait(pose: org.jetbrains.compose.resources.DrawableResource, size: Dp, modifier: Modifier = Modifier, float: Boolean = true, description: String? = null,
+    dusty: Boolean = false, outfit: String? = io.github.luffy016.roottoreal.hooks.Hooks.state.collectAsState().value.outfit) {
     val still = !float || rememberReducedMotion()
     val px = with(LocalDensity.current) { 5f * density }
     val t = if (still) null else rememberInfiniteTransition(label = "swigo").animateFloat(-1f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "drift")
+    val head = remember(pose) { io.github.luffy016.roottoreal.hooks.headOf(pose) }
     Image(painterResource(pose), contentDescription = description,
-        modifier = modifier.size(size, size * 332f / 400f).graphicsLayer { translationY = (t?.value ?: 0f) * px })
+        colorFilter = if (dusty) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0.15f) }) else null,
+        modifier = modifier.size(size, size * 332f / 400f).graphicsLayer { translationY = (t?.value ?: 0f) * px; alpha = if (dusty) 0.6f else 1f }
+            .drawWithContent { drawContent(); outfit?.let { drawOutfit(it, head.first, head.second) } })
 }
 
 /** What SWIGO says on the Quests screen. One line per state of the day; she never talks on a timer. */

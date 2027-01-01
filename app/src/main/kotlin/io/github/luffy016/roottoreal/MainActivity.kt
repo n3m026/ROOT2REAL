@@ -28,6 +28,12 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("report", false)) launch.report.value = true
         if (intent.getBooleanExtra("apply", false)) launch.apply.value = true
         if (intent.getBooleanExtra("board", false)) launch.vision.value = true
+        if (intent.getBooleanExtra("wrapped", false)) launch.wrapped.value = true
+        if (intent.getBooleanExtra("sprint", false)) {
+            launch.sprint.value = true
+            // An action button doesn't dismiss its notification by itself.
+            getSystemService(android.app.NotificationManager::class.java).cancel(1)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

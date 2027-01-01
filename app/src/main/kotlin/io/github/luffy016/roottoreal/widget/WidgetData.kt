@@ -4,7 +4,10 @@ import io.github.luffy016.rtr.minusDays
 import android.content.Context
 import io.github.luffy016.roottoreal.RtrApp
 import io.github.luffy016.roottoreal.data.SimClock
+import io.github.luffy016.roottoreal.ReminderPrefs
+import io.github.luffy016.roottoreal.data.record
 import io.github.luffy016.roottoreal.data.streakRecords
+import io.github.luffy016.roottoreal.hooks.Hooks
 import io.github.luffy016.roottoreal.focus.Focus
 import io.github.luffy016.rtr.DayStatus
 import io.github.luffy016.rtr.MissionItem
@@ -24,6 +27,8 @@ data class WidgetData(
     val dayLabel: String, val dayPct: Int, val dayPctLabel: String, val done: Int, val count: Int, val streak: Int,
     /** Today's first quest is done: the streak is safe for today (the flame is lit). */
     val streakLit: Boolean,
+    /** After 8 pm with nothing done and a streak to lose: the chip shows an hourglass and when the day ends. */
+    val streakEnds: String?,
     /** Today is a boss gate. */
     val boss: Boolean,
     /** The castle (stage) the player is in, for the widget's place line. */
@@ -43,13 +48,14 @@ fun tickable(item: MissionItem, checked: Set<String>): Boolean = !item.done && i
     }
 
 /** Owner-approved automatic mood; first matching rule wins. [hour] is local 0-23. */
-fun autoMood(focusing: Boolean, celebrating: Boolean, hour: Int, cleared: Boolean, doneToday: Int, missedYesterday: Boolean, paused: Boolean = false): String = when {
+fun autoMood(focusing: Boolean, celebrating: Boolean, hour: Int, cleared: Boolean, doneToday: Int, missedYesterday: Boolean, paused: Boolean = false, away: Int = 0): String = when {
     paused -> "sleepy"                    // camp: never angry about a planned break
     focusing -> "focused"
     celebrating -> "celebrating"          // within an hour of clearing the day
     hour >= 23 || hour < 5 -> "sleepy"
     cleared -> "proud"
-    doneToday == 0 && missedYesterday -> "comeback"
+    doneToday == 0 && away >= 7 -> "sleepy"      // a week away: SWIGO stopped nagging and waits quietly
+    doneToday == 0 && (missedYesterday || away >= 1) -> "comeback"
     doneToday == 0 && hour >= 21 -> "frustrated"
     doneToday == 0 && hour >= 18 -> "angry"
     doneToday == 0 -> "curious"
@@ -85,8 +91,10 @@ object WidgetLoader {
         val missedYesterday = days.any { it.logicalDate == today.minusDays(1).toString() && it.result == "MISSED" }
         val focusing = Focus.active(ctx)?.running() == true
         val celebrateUntil = lastTaskAt?.plus(60 * 60_000L)?.takeIf { cleared && it > now.toInstant().toEpochMilli() }
-        val paused = m.status is DayStatus.Paused
-        val auto = autoMood(focusing, celebrateUntil != null, h, cleared, doneAny, missedYesterday, paused)
+        val status0 = m.status
+        val paused = status0 is DayStatus.Paused
+        val away = if (doneAny > 0) 0 else Hooks.away(days.map { it.record() }, Hooks.state.value.kept).first
+        val auto = autoMood(focusing, celebrateUntil != null, h, cleared, doneAny, missedYesterday, paused, away)
         // A fresh world event (castle conquered, floor cleared...) wins over the clock-driven mood until it expires.
         val event = Swigo.activeEvent()
         val override = Swigo.moodOverride().takeIf { it != "auto" }
@@ -94,8 +102,12 @@ object WidgetLoader {
         val line = when {
             override == null && event != null -> event.second
             override == null && paused -> Swigo.format(Swigo.CAMP, "Boss")
+            override == null && away >= 7 -> "I'll be right here when you're ready, Boss."
+            override == null && away >= 2 -> "It's getting dusty in here. 5 minutes, Boss?"
             else -> Swigo.lineFor(mood).first
         }
+        val ds = ReminderPrefs.dayStart()
+        val streakEnds = if (!streakLit && streak > 0 && status0 is DayStatus.Journey && (h >= 20 || h < ds / 60)) "ends %d:%02d".format(ds / 60, ds % 60) else null
         val temp = Swigo.temp()
         val from = Xp.xpForLevel(level); val to = Xp.xpForLevel(level + 1)
         Swigo.remember(mood.key, level, to - total)
@@ -124,7 +136,7 @@ object WidgetLoader {
             mood = mood, clip = temp?.let { Clips.reaction(it.clip) } ?: Clips.mood(mood.key), bubble = temp?.text ?: line,
             dayLabel = dayLabel, dayPct = if (current in 1..n) current * 100 / n else if (current > n) 100 else 0,
             dayPctLabel = io.github.luffy016.roottoreal.ui.percentLabel(current.coerceIn(0, n), n),
-            done = req.count { it.done }, count = req.size, streak = streak, streakLit = streakLit, boss = m.dayType == "assessment", stage = stage,
+            done = req.count { it.done }, count = req.size, streak = streak, streakLit = streakLit, streakEnds = streakEnds, boss = m.dayType == "assessment", stage = stage,
             xp = total, level = level, levelXp = total - from, levelSpan = to - from,
             next = m.items.firstOrNull { !it.done && it.state != TaskState.SKIPPED }?.task?.title ?: "All missions complete",
             missions = m.items.take(5).map { WMission(it.instanceKey, it.task.title, it.done, it.done || tickable(it, checked[it.instanceKey].orEmpty())) },
@@ -134,12 +146,12 @@ object WidgetLoader {
     }
 
     private fun nextBoundary(now: ZonedDateTime): Long =
-        listOf(5, 18, 21, 23).map { now.toLocalDate().atTime(it, 0).atZone(now.zone) }.plus(now.toLocalDate().plusDays(1).atTime(5, 0).atZone(now.zone))
+        listOf(5, 18, 20, 21, 23).map { now.toLocalDate().atTime(it, 0).atZone(now.zone) }.plus(now.toLocalDate().plusDays(1).atTime(5, 0).atZone(now.zone))
             .first { it.isAfter(now) }.toInstant().toEpochMilli()
 
     private fun empty(ctx: Context): WidgetData {
         val mood = Swigo.MOODS.getValue("curious")
         return WidgetData(mood, Clips.mood("idle"), Swigo.format(Line("Nani?! No roadmap yet. Open the app!", "Huh?! No roadmap yet. Open the app!", "Nani?! Roadmap ga nai! App hiraite!"), "Boss"),
-            "—", 0, "0%", 0, 0, 0, false, false, null, 0, 1, 0, 100, "Add a roadmap in the app", emptyList(), null, null, null)
+            "—", 0, "0%", 0, 0, 0, false, null, false, null, 0, 1, 0, 100, "Add a roadmap in the app", emptyList(), null, null, null)
     }
 }

@@ -275,24 +275,29 @@ internal fun FloorList(vm: AppViewModel, ui: TodayUi, range: IntRange, modifier:
 
 @Composable
 fun ReminderRow() {
-    var on by remember { mutableStateOf(io.github.luffy016.roottoreal.ReminderPrefs.enabled()) }
-    var minutes by remember { mutableStateOf(io.github.luffy016.roottoreal.ReminderPrefs.minutes()) }
+    val prefs = io.github.luffy016.roottoreal.ReminderPrefs
+    var on by remember { mutableStateOf(prefs.enabled()) }
+    // null = learned: 15 minutes before you usually start (shown with the time it learned).
+    var picked by remember { mutableStateOf(prefs.pickedMinutes()) }
+    val habit = remember { io.github.luffy016.roottoreal.hooks.Hooks.snapshot()?.habit }
     var picking by remember { mutableStateOf(false) }
     fun label(m: Int) = "${(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}"
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("Daily reminder", Modifier.weight(1f))
-        TextButton(onClick = { picking = true }) { Text(label(minutes)) }
-        Switch(checked = on, onCheckedChange = { on = it; io.github.luffy016.roottoreal.ReminderPrefs.set(it, minutes) })
+        TextButton(onClick = { picking = true }) { Text(picked?.let(::label) ?: ("Auto · " + label(prefs.morning(habit)))) }
+        Switch(checked = on, onCheckedChange = { on = it; prefs.set(it, picked ?: prefs.morning(habit)); if (picked == null) prefs.useHabit() })
     }
     if (picking) {
-        val state = androidx.compose.material3.rememberTimePickerState(minutes / 60, minutes % 60, is24Hour = true)
+        val start = picked ?: prefs.morning(habit)
+        val state = androidx.compose.material3.rememberTimePickerState(start / 60, start % 60, is24Hour = true)
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { picking = false },
             confirmButton = { TextButton(onClick = {
-                minutes = state.hour * 60 + state.minute; picking = false
-                io.github.luffy016.roottoreal.ReminderPrefs.set(on, minutes)
+                picked = state.hour * 60 + state.minute; picking = false
+                prefs.set(on, picked!!)
             }) { Text("Set") } },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { picked = null; picking = false; prefs.useHabit() }) { Text("Auto") } },
+            title = { Text("Auto learns when you usually start") },
             text = { androidx.compose.material3.TimePicker(state) },
         )
     }

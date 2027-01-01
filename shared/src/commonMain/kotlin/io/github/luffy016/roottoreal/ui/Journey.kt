@@ -3,6 +3,7 @@
 package io.github.luffy016.roottoreal.ui
 
 import io.github.luffy016.roottoreal.res.Res
+import androidx.compose.foundation.background
 import io.github.luffy016.roottoreal.res.swigo_focused
 import io.github.luffy016.roottoreal.res.swigo_proud
 import io.github.luffy016.roottoreal.res.swigo_sleepy
@@ -166,13 +167,17 @@ fun WeekReportSheet(repo: Repo, ui: TodayUi, onDismiss: () -> Unit) {
                 }
             }
             val rep = r ?: return@Column
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile(Modifier.weight(1f)) { CountingText(rep.floorsCleared, MaterialTheme.typography.headlineMedium, Emerald); Text("of ${rep.floorsTotal} floors cleared", style = MaterialTheme.typography.labelMedium, color = Muted) }
-                Tile(Modifier.weight(1f)) { CountingText(rep.xp, MaterialTheme.typography.headlineMedium, Gold, format = { "+${grouped(it)}" }); Text("XP this week", style = MaterialTheme.typography.labelMedium, color = Muted) }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile(Modifier.weight(1f)) { CountingText(rep.streak, MaterialTheme.typography.headlineMedium, Ember); Text("day streak", style = MaterialTheme.typography.labelMedium, color = Muted) }
-                Tile(Modifier.weight(1f)) { Text(rep.rightPct?.let { "$it%" } ?: "–", style = MaterialTheme.typography.headlineMedium); Text("right in training", style = MaterialTheme.typography.labelMedium, color = Muted) }
+            io.github.luffy016.roottoreal.hooks.ShareBox("My week on ROOT//TO//REAL: ${rep.floorsCleared} floors cleared, ${rep.streak}-day streak.", Modifier.padding(top = 16.dp)) {
+                Column(Modifier.background(Card).padding(vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Tile(Modifier.weight(1f)) { CountingText(rep.floorsCleared, MaterialTheme.typography.headlineMedium, Emerald); Text("of ${rep.floorsTotal} floors cleared", style = MaterialTheme.typography.labelMedium, color = Muted) }
+                        Tile(Modifier.weight(1f)) { CountingText(rep.xp, MaterialTheme.typography.headlineMedium, Gold, format = { "+${grouped(it)}" }); Text("XP this week", style = MaterialTheme.typography.labelMedium, color = Muted) }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Tile(Modifier.weight(1f)) { CountingText(rep.streak, MaterialTheme.typography.headlineMedium, Ember); Text("day streak", style = MaterialTheme.typography.labelMedium, color = Muted) }
+                        Tile(Modifier.weight(1f)) { Text(rep.rightPct?.let { "$it%" } ?: "–", style = MaterialTheme.typography.headlineMedium); Text("right in training", style = MaterialTheme.typography.labelMedium, color = Muted) }
+                    }
+                }
             }
             if (rep.weak.isNotEmpty()) {
                 Text("Trickiest this week", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))

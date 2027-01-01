@@ -272,8 +272,33 @@ fun GameOverlays(repo: Repo, ui: TodayUi) {
                 else -> "Next: floor $d, " + (t.items.firstOrNull()?.task?.title ?: "a new floor")
             }
         }
-        FloorMoment(floor!!, earned, ui.active.settings.scoring.dayCompleteBonus, next) { floorSeen = m.date.toString(); prefs.edit().putString("floorSeen", floorSeen).apply() }
+        // SWIGO's story moves on with cleared floors: a new chapter, or how far the next one is (the cliffhanger).
+        val closed by repo.daysFlow(ui.active.enrollment.id).collectAsState(emptyList())
+        val duration = ui.active.roadmap.roadmap!!.durationDays
+        val cleared = closed.count { it.result == "COMPLETE" && it.logicalDate != m.date.toString() } + 1
+        val unlocked = io.github.luffy016.roottoreal.hooks.Story.unlocked(cleared, duration)
+        val seenChapters = io.github.luffy016.roottoreal.hooks.Hooks.state.collectAsState().value.chapters
+        val story = when {
+            unlocked > seenChapters -> "New chapter of SWIGO's story: \"${io.github.luffy016.roottoreal.hooks.Story.CHAPTERS[unlocked - 1].first}\" (Hero tab)"
+            unlocked < io.github.luffy016.roottoreal.hooks.Story.CHAPTERS.size -> (io.github.luffy016.roottoreal.hooks.Story.unlockAt(unlocked, duration) - cleared).let { k ->
+                "Next chapter of SWIGO's story in $k cleared floor${if (k == 1) "" else "s"}" }
+            else -> null
+        }
+        FloorMoment(floor!!, earned, ui.active.settings.scoring.dayCompleteBonus, next, story) {
+            floorSeen = m.date.toString(); prefs.edit().putString("floorSeen", floorSeen).apply()
+            io.github.luffy016.roottoreal.hooks.Hooks.update { it.copy(chapters = maxOf(it.chapters, unlocked)) }
+        }
     }
+
+    // Streak milestones (7, 30, 100, 365 days): once each, on the day reached, after any floor or gate moment.
+    val hooks by io.github.luffy016.roottoreal.hooks.Hooks.state.collectAsState()
+    val dayRows by repo.daysFlow(ui.active.enrollment.id).collectAsState(null)
+    val activeToday = m.items.any { it.done } || m.date.toString() in hooks.kept
+    val streak = dayRows?.let { io.github.luffy016.rtr.Streaks.current(ui.active.streakRecords(it, activeToday), ui.active.settings.streak.freezes) } ?: 0
+    val milestone = "$streak:${m.date}"
+    val busy = (floorReady && floorCleared && floorSeen != m.date.toString()) || (m.dayType == "assessment" && req.isNotEmpty() && req.all { it.done } && gateSeen != m.date.toString())
+    if (activeToday && streak in setOf(7, 30, 100, 365) && milestone !in hooks.moments && !busy)
+        StreakMoment(streak, milestone = true) { io.github.luffy016.roottoreal.hooks.Hooks.update { it.copy(moments = it.moments + milestone) } }
 
     val unlocked = ACHIEVEMENTS.filter { it.unlocked(s) }.map { it.id }.toSet()
     var seen by remember { mutableStateOf(prefs.getStringSet("ach", null)?.toSet()) }
@@ -313,7 +338,7 @@ fun GameOverlays(repo: Repo, ui: TodayUi) {
  * today counts up, and the next floor comes into view. One tap continues.
  */
 @Composable
-fun FloorMoment(floor: Int, earnedToday: Int, dayBonus: Int, next: String?, onDone: () -> Unit) =
+fun FloorMoment(floor: Int, earnedToday: Int, dayBonus: Int, next: String?, story: String?, onDone: () -> Unit) =
     MomentScreen("Floor $floor cleared", Res.drawable.swigo_celebrating, onDone, accent = Emerald, button = "Onward") { pop ->
         Text("\"YATTA! Another one down!\"", style = MaterialTheme.typography.titleMedium, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
         Box(Modifier.padding(top = 16.dp).graphicsLayer { scaleX = pop(); scaleY = pop() }) {
@@ -321,4 +346,5 @@ fun FloorMoment(floor: Int, earnedToday: Int, dayBonus: Int, next: String?, onDo
         }
         Text("+$dayBonus XP floor bonus lands when the day closes", style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.Center)
         next?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp)) }
+        story?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Gold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp)) }
     }

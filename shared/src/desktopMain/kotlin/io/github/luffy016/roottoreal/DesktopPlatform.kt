@@ -7,6 +7,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.luffy016.roottoreal.data.Repo
 import io.github.luffy016.roottoreal.data.RtrDb
 import io.github.luffy016.roottoreal.ui.PlainFocusScreen
+import io.github.luffy016.roottoreal.hooks.Nudges
+import io.github.luffy016.roottoreal.hooks.snapshot
+import androidx.compose.ui.graphics.asSkiaBitmap
 import io.github.luffy016.rtr.today
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -56,6 +59,15 @@ class DesktopPlatform : Platform {
     /** No share sheet on desktop: the text goes to the clipboard, ready to paste into any app. */
     override fun share(text: String) = java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null)
 
+    /** The picture goes to Documents/ROOT2REAL and the text to the clipboard; you post them where you like. */
+    override suspend fun shareImage(image: androidx.compose.ui.graphics.ImageBitmap, text: String): String? {
+        val png = org.jetbrains.skia.Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG) ?: return "Couldn't make the picture."
+        val f = File(File(System.getProperty("user.home"), "Documents/ROOT2REAL").apply { mkdirs() }, "share-${System.currentTimeMillis()}.png")
+        f.writeBytes(png.bytes)
+        share(text)
+        return "Picture saved to ${f.path}. The text is on your clipboard."
+    }
+
     @Composable override fun FocusScreen(modifier: Modifier, onClose: () -> Unit) = PlainFocusScreen(modifier, onClose)
 }
 
@@ -73,8 +85,8 @@ object Tray {
 }
 
 /**
- * Reminders while the app is open (a desktop app has no alarm service when closed): the morning mission at the
- * user's time and the 20:30 streak guard, each at most once per day.
+ * Reminders while the app is open (a desktop app has no alarm service when closed): the same ladder as on the phone
+ * (hooks.Nudges), each at most once a day and at most three a day. Opening late shows only the latest one due.
  */
 object DesktopReminders {
     suspend fun run(repo: Repo) {
@@ -90,17 +102,12 @@ object DesktopReminders {
             io.github.luffy016.roottoreal.apply.applyDigest(today())?.let { (title, body) -> p0.edit().putString("applyPosted", day0).apply(); Tray.show(title, body) }
         val a = repo.active() ?: return
         val now = java.time.LocalTime.now(); val minutes = now.hour * 60 + now.minute
-        val day = a.today().toString()
+        val today = a.today(); val day = today.toString()
         val p = store("reminders")
-        val m = repo.mission(a)
-        val open = m.items.filter { !it.done && it.task.priority == "required" }
-        if (ReminderPrefs.enabled() && minutes >= ReminderPrefs.minutes() && p.getString("posted", null) != day && open.isNotEmpty()) {
-            p.edit().putString("posted", day).apply()
-            Tray.show("Ohayo! Today's floor is open", open.joinToString("\n") { "• ${it.task.title}" })
-        }
-        if (ReminderPrefs.streakGuard() && minutes >= 20 * 60 + 30 && p.getString("guard", null) != day && m.items.none { it.done } && open.isNotEmpty()) {
-            p.edit().putString("guard", day).apply()
-            Tray.show("Your streak ends at midnight", "One quest is all it takes: ${open.first().task.title}")
-        }
+        val due = ReminderPrefs.plan(repo.snapshot(a), today).lastOrNull { it.minute <= minutes } ?: return
+        val sent = p.getString("nudged", "")!!.split(',').filter { it.startsWith("$day:") }
+        if (minutes >= Nudges.QUIET_START || "$day:${due.kind}" in sent || sent.size >= Nudges.MAX) return
+        p.edit().putString("nudged", (sent + "$day:${due.kind}").joinToString(",")).apply()
+        Tray.show(due.title, due.body)
     }
 }

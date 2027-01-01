@@ -73,6 +73,7 @@ import io.github.luffy016.roottoreal.ui.rememberFileActions
 import io.github.luffy016.rtr.systemZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import kotlinx.datetime.minus
 
 enum class Tab(val label: String, val icon: ImageVector) {
     Today("Quests", Icons.Filled.Flag),
@@ -97,6 +98,10 @@ class Launch {
     val report: MutableState<Boolean> = mutableStateOf(false)
     /** The vision board widget. */
     val vision: MutableState<Boolean> = mutableStateOf(false)
+    /** "Start 5 min" on a reminder or the BLOCK//IT gate: a 5-minute sprint on the next quest. */
+    val sprint: MutableState<Boolean> = mutableStateOf(false)
+    /** The Monthly Wrapped notification. */
+    val wrapped: MutableState<Boolean> = mutableStateOf(false)
 }
 
 /** The whole app, the same on Android, iOS and desktop. */
@@ -110,6 +115,9 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         var journal by rememberSaveable { mutableStateOf(false) }
         var apply by rememberSaveable { mutableStateOf(false) }
         var vision by rememberSaveable { mutableStateOf(false) }
+        // Full-screen pages over the tabs: "shop", "story", "wrapped" (month in wrappedAt), "sprint"; "" = none.
+        var page by rememberSaveable { mutableStateOf("") }
+        var wrappedAt by rememberSaveable { mutableStateOf(0) }
         // SWIGO's tour: -1 = not showing; runs once after the first roadmap, replayable from Settings.
         val uiPrefs = remember { store("ui") }
         var tour by rememberSaveable { mutableStateOf(-1) }
@@ -118,12 +126,21 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         LaunchedEffect(launch.apply.value) { if (launch.apply.value) { apply = true; launch.apply.value = false } }
         LaunchedEffect(launch.vision.value) { if (launch.vision.value) { vision = true; launch.vision.value = false } }
         LaunchedEffect(launch.quest.value) { if (launch.quest.value != null) { tab = Tab.Today; focus = false; settings = false } }
+        LaunchedEffect(launch.sprint.value) { if (launch.sprint.value) { page = "sprint"; focus = false; settings = false; apply = false; launch.sprint.value = false } }
+        LaunchedEffect(launch.wrapped.value) {
+            if (launch.wrapped.value) {
+                val last = vm.today.value?.active?.today()?.let { it.minus(1, kotlinx.datetime.DateTimeUnit.MONTH) }
+                if (last != null) { wrappedAt = last.year * 12 + last.month.ordinal; page = "wrapped"; settings = false }
+                launch.wrapped.value = false
+            }
+        }
         val importState by vm.import.collectAsState()
         val reciteState by vm.recite.collectAsState()
         // Back steps out of whatever is open, then returns to Today; only Back on Today leaves the app.
-        BackHandler(enabled = !apply && (importState != ImportUi.Idle || focus || settings || journal || reciteState != null || tab != Tab.Today)) {
+        BackHandler(enabled = !apply && (importState != ImportUi.Idle || page != "" || focus || settings || journal || reciteState != null || tab != Tab.Today)) {
             when {
                 importState != ImportUi.Idle -> vm.cancelImport()
+                page != "" -> { page = ""; vm.refresh() }
                 focus -> { focus = false; vm.refresh() }
                 settings -> settings = false
                 journal -> journal = false
@@ -189,6 +206,27 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             // An import started from Settings shows its check and preview on top of everything.
             if (importUi != ImportUi.Idle) return@Scaffold RoadmapScreen(vm, importUi, today, m)
             LaunchedEffect(today != null) { if (today != null && tour < 0 && !uiPrefs.getBoolean("tourDone", false)) tour = 0 }
+            // Reminders are on by default; ask the OS once, when there's a plan to remind about.
+            LaunchedEffect(today != null) {
+                if (today != null && !uiPrefs.getBoolean("notifyAsked", false)) {
+                    uiPrefs.edit().putBoolean("notifyAsked", true).apply()
+                    if (ReminderPrefs.enabled()) Env.platform.requestNotificationPermission()
+                }
+            }
+            today?.let { t ->
+                when (page) {
+                    "shop" -> return@Scaffold io.github.luffy016.roottoreal.hooks.ShopScreen(m) { page = "" }
+                    "story" -> return@Scaffold io.github.luffy016.roottoreal.hooks.StoryScreen(vm.repo, t, m) { page = "" }
+                    "wrapped" -> return@Scaffold io.github.luffy016.roottoreal.hooks.WrappedScreen(vm.repo, t.active, wrappedAt / 12,
+                        kotlinx.datetime.Month.entries[wrappedAt % 12], m) { page = "" }
+                    "sprint" -> {
+                        val next = t.mission.items.firstOrNull { !it.done && it.task.priority == "required" && it.state != io.github.luffy016.rtr.TaskState.SKIPPED && it.state != io.github.luffy016.rtr.TaskState.LOCKED }
+                            ?: t.mission.items.firstOrNull { !it.done && it.state != io.github.luffy016.rtr.TaskState.SKIPPED && it.state != io.github.luffy016.rtr.TaskState.LOCKED }
+                        return@Scaffold io.github.luffy016.roottoreal.hooks.SprintScreen(next, m, onKeep = vm::keepDay,
+                            onQuestDone = { next?.let { vm.setState(it, io.github.luffy016.rtr.TaskState.COMPLETED) } }) { page = ""; vm.refresh() }
+                    }
+                }
+            }
             LaunchedEffect(tour >= 0) { if (tour >= 0) { focus = false; settings = false } }
             if (journal) return@Scaffold JournalScreen(vm.repo, today, m, onSave = vm::saveJournal) { journal = false }
             if (settings) return@Scaffold SettingsScreen(vm, today, m, onTour = { settings = false; tour = 0 }) { settings = false }
@@ -205,15 +243,18 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                     Tab.Today -> today?.let {
                         TodayScreen(it, vm.repo, m, vm::setState, vm::toggleCheck, onFocus = { focus = true },
                             openQuest = launch.quest.value, onQuestOpened = { launch.quest.value = null },
-                            onJournal = vm::saveJournal, onCamp = vm::makeCamp, onBreakCamp = vm::breakCamp, onApply = { apply = true })
+                            onJournal = vm::saveJournal, onCamp = vm::makeCamp, onBreakCamp = vm::breakCamp, onApply = { apply = true },
+                            onShop = { page = "shop" }, onSprint = { page = "sprint" }, onRestart = { vm.restartOn(it.active.today()) })
                     } ?: Welcome(m, rememberFileActions(vm))
                     Tab.Recite -> ReciteScreen(vm, recite, today != null, ready, m)
-                    Tab.Championship -> ChampionshipScreen(vm.repo, today, m)
+                    Tab.Championship -> ChampionshipScreen(vm.repo, today, m, onShop = { page = "shop" }, onStory = { page = "story" })
                     Tab.Roadmap -> RoadmapScreen(vm, importUi, today, m)
-                    Tab.Progress -> ProgressScreen(vm.repo, today, m, onReport = { launch.report.value = true })
+                    Tab.Progress -> ProgressScreen(vm.repo, today, m, onReport = { launch.report.value = true },
+                        onWrapped = { y, mo -> wrappedAt = y * 12 + mo.ordinal; page = "wrapped" })
                 }
             }
             today?.let { GameOverlays(vm.repo, it) }
+            io.github.luffy016.roottoreal.hooks.ChestOverlay(Modifier.padding(bottom = 72.dp))
             if (launch.report.value) today?.let { WeekReportSheet(vm.repo, it) { launch.report.value = false } }
             if (tour >= 0) SwigoTour(tour, m, onTab = { tab = it }, onStep = { tour = it }, onDone = ::endTour)
         }

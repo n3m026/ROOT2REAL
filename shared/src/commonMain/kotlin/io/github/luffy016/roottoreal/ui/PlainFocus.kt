@@ -25,6 +25,7 @@ import io.github.luffy016.roottoreal.res.Res
 import io.github.luffy016.roottoreal.res.swigo_focused
 import io.github.luffy016.roottoreal.res.swigo_proud
 import kotlinx.coroutines.delay
+import io.github.luffy016.roottoreal.hooks.keepDay
 
 /**
  * Focus session where other apps can't be blocked (desktop, iOS without Screen Time): a timer and SWIGO watching.
@@ -38,6 +39,9 @@ fun PlainFocusScreen(modifier: Modifier, onClose: () -> Unit) {
     LaunchedEffect(endsAt) { while (endsAt > 0 && now < endsAt) { delay(500); now = nowMs() } }
     val running = endsAt > 0 && now < endsAt
     val done = endsAt > 0 && now >= endsAt
+    // A finished session of 10+ minutes keeps the day for the streak (the minimum day).
+    val repo = io.github.luffy016.roottoreal.LocalRepo.current
+    LaunchedEffect(done) { if (done && minutes >= 10) repo.active()?.let { repo.keepDay(it) } }
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         SwigoPortrait(if (done) Res.drawable.swigo_proud else Res.drawable.swigo_focused, 140.dp)
         when {

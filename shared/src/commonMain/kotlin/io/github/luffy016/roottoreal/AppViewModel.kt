@@ -29,6 +29,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import io.github.luffy016.roottoreal.hooks.claimBonus
+import io.github.luffy016.roottoreal.hooks.keepDay
+import io.github.luffy016.roottoreal.hooks.snapshot
 
 sealed interface ImportUi {
     data object Idle : ImportUi
@@ -70,7 +73,11 @@ class AppViewModel(val repo: Repo) : ViewModel() {
             if (a0 == null) { _today.value = null; _loaded.value = true; return@withLock }
             repo.catchUp(a0)
             val a = repo.active()!!
+            repo.claimBonus(a) // today's side quest opens its chest as soon as it's done
             _today.value = TodayUi(a, repo.mission(a), repo.checked(a.enrollment.id))
+            // Reminders follow the day: done, learned habit time, days away. Re-arm only when that changed.
+            val before = io.github.luffy016.roottoreal.hooks.Hooks.snapshot()
+            if (repo.snapshot(a) != before) Env.platform.scheduleReminders()
             Env.platform.refreshWidget()
             _ready.value = repo.reciteQueue(a).size
             ReminderPrefs.rememberDayStart(a.enrollment.dayStartMin)
@@ -92,6 +99,8 @@ class AppViewModel(val repo: Repo) : ViewModel() {
         if (!Env.platform.previewNotifications()) _message.value = "Turn on notifications for ROOT//TO//REAL first (system settings), then try again."
     }
     fun toggleCheck(item: MissionItem, id: String) = act { repo.toggleCheck(it, item, id) }
+    /** 10 minutes of focus without a quest: the day still counts for the streak. */
+    fun keepDay() = act { repo.keepDay(it) }
 
     private fun act(block: suspend (Active) -> Unit) = viewModelScope.launch {
         writes.withLock { _today.value?.active?.let { block(it) } }

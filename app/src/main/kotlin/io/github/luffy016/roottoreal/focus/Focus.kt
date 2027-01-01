@@ -43,6 +43,12 @@ object Focus {
     fun chosenApps(ctx: Context): Set<String> = prefs(ctx).getStringSet("chosen", emptySet())!!
     fun setChosenApps(ctx: Context, apps: Set<String>) = prefs(ctx).edit().putStringSet("chosen", apps).apply()
 
+    /** "Earn your scroll": the chosen apps ask for a quest first, every day until one is done. Off unless turned on. */
+    fun earn(ctx: Context) = prefs(ctx).getBoolean("earn", false)
+    /** Strict: no "Open anyway" on the earn screen. */
+    fun earnStrict(ctx: Context) = prefs(ctx).getBoolean("earnStrict", false)
+    fun setEarn(ctx: Context, on: Boolean, strict: Boolean) = prefs(ctx).edit().putBoolean("earn", on).putBoolean("earnStrict", strict).apply()
+
     fun serviceEnabled(ctx: Context): Boolean {
         val me = ComponentName(ctx, BlockItService::class.java)
         val on = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()

@@ -16,15 +16,13 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import io.github.luffy016.roottoreal.data.WeekReport
-import io.github.luffy016.roottoreal.data.streakRecords
 import io.github.luffy016.roottoreal.data.weekReport
+import io.github.luffy016.roottoreal.hooks.Nudge
+import io.github.luffy016.roottoreal.hooks.Nudges
+import io.github.luffy016.roottoreal.hooks.snapshot
 import io.github.luffy016.rtr.DayStatus
-import io.github.luffy016.rtr.MissionItem
-import io.github.luffy016.rtr.Streaks
-import io.github.luffy016.rtr.TaskState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.DayOfWeek
@@ -36,9 +34,11 @@ import java.time.ZonedDateTime
 /**
  * SWIGO's notifications (09-notifications-and-widget §2). Each is one inexact alarm armed for its next occurrence;
  * on firing it re-checks the real state, posts at most once per logical date (or week), and re-arms. Nothing polls.
- *  - mission: morning reminder at the user's time, with today's quests
- *  - evening (20:30): streak guard if nothing is done yet, or a boss-gate warning for tomorrow
+ *  - mission, evening (20:30, or 21:00 after "Remind me at 9 pm"), last (22:00): the reminder ladder from
+ *    hooks.Nudges, at most 3 a day, each with "Start 5 min"; after a week away SWIGO stops, then offers a fresh start
+ *  - evening on a done day: a boss-gate warning for tomorrow
  *  - weekly (Sunday 19:00): week report, plus the automatic backup to Downloads
+ *  - wrapped (the 1st, 10:00): last month's recap
  */
 object Reminders {
     const val CHANNEL = "mission"
@@ -46,21 +46,18 @@ object Reminders {
     const val CHANNEL_REPORT = "report"
     const val CHANNEL_APPLY = "apply"
     private const val PREFS = "reminders"
-    private val EVENING = LocalTime.of(20, 30)
     private val WEEKLY = LocalTime.of(19, 0)
+    private const val NUDGE_ID = 1 // one at a time: a newer reminder replaces the older one
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    fun enabled(ctx: Context) = prefs(ctx).getBoolean("on", false)
-    fun time(ctx: Context): LocalTime = LocalTime.ofSecondOfDay(prefs(ctx).getInt("at", 7 * 3600).toLong())
+    fun enabled(ctx: Context) = prefs(ctx).getBoolean("on", true)
+    private fun minuteTime(m: Int): LocalTime = LocalTime.of(m / 60, m % 60)
+    /** The first reminder: the picked time, else learned from when the first quest usually gets done. */
+    fun time(ctx: Context): LocalTime = minuteTime(ReminderPrefs.morning(io.github.luffy016.roottoreal.hooks.Hooks.snapshot()?.habit))
     fun streakGuard(ctx: Context) = prefs(ctx).getBoolean("streakGuard", true)
     fun weekly(ctx: Context) = prefs(ctx).getBoolean("weekly", true)
     fun autoBackup(ctx: Context) = prefs(ctx).getBoolean("autoBackup", true)
     fun setFlag(ctx: Context, key: String, on: Boolean) { prefs(ctx).edit().putBoolean(key, on).apply(); schedule(ctx) }
-
-    fun set(ctx: Context, on: Boolean, at: LocalTime) {
-        prefs(ctx).edit().putBoolean("on", on).putInt("at", at.toSecondOfDay()).apply()
-        schedule(ctx)
-    }
 
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -92,13 +89,19 @@ object Reminders {
     /** Arms every alarm from local time, so DST and travel are handled. */
     fun schedule(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        listOf("mission", "dayStart", "evening", "weekly", "apply").forEach { am.cancel(intent(ctx, it)) }
+        listOf("mission", "dayStart", "evening", "last", "weekly", "apply", "wrapped").forEach { am.cancel(intent(ctx, it)) }
         // shortcut: inexact 10-minute windows, no exact-alarm permission; add the "on-time reminders" opt-in later (09 §2.1).
         val w = 10 * 60_000L
         if (enabled(ctx)) am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(time(ctx)), w, intent(ctx, "mission"))
         val ds = prefs(ctx).getInt("dayStart", 4 * 60)
         am.setWindow(AlarmManager.RTC, nextAt(LocalTime.of(ds / 60, ds % 60)), w, intent(ctx, "dayStart"))
-        if (streakGuard(ctx)) am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(EVENING), w, intent(ctx, "evening"))
+        if (streakGuard(ctx)) {
+            val snoozed = ReminderPrefs.snoozedOn(LocalDate.now().toString())
+            am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(minuteTime(if (snoozed) Nudges.SNOOZED else Nudges.EVENING)), w, intent(ctx, "evening"))
+            am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(minuteTime(Nudges.LAST_CALL)), w, intent(ctx, "last"))
+        }
+        val first = ZonedDateTime.now().withDayOfMonth(1).plusMonths(1).with(LocalTime.of(10, 0))
+        am.setWindow(AlarmManager.RTC_WAKEUP, first.toInstant().toEpochMilli(), w, intent(ctx, "wrapped"))
         if (weekly(ctx) || autoBackup(ctx)) am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(WEEKLY, DayOfWeek.SUNDAY), w, intent(ctx, "weekly"))
         if (ReminderPrefs.applyReminders() && io.github.luffy016.roottoreal.apply.TrackerStore.load() != null)
             am.setWindow(AlarmManager.RTC_WAKEUP, nextAt(LocalTime.of(9, 0)), w, intent(ctx, "apply"))
@@ -118,42 +121,56 @@ object Reminders {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** One look for every SWIGO notification: his face as the large icon, his line as the title, details below. */
-    private fun post(ctx: Context, id: Int, channel: String, pose: Int, title: String, text: String, open: PendingIntent) {
+    private fun post(ctx: Context, id: Int, channel: String, pose: Int, title: String, text: String, open: PendingIntent, vararg actions: Notification.Action) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
         nm.notify(id, Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_swigo)
             .setLargeIcon(BitmapFactory.decodeResource(ctx.resources, pose))
             .setContentTitle(title).setContentText(text.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(text))
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(open).build())
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(open).setActions(*actions).build())
     }
+
+    private fun action(ctx: Context, label: String, pi: PendingIntent) =
+        Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_stat_swigo), label, pi).build()
+
+    /** "Start 5 min" (straight into a sprint on the next quest) and, before 9 pm, "Remind me at 9 pm". */
+    private fun nudgeActions(ctx: Context, kind: String): Array<Notification.Action> = listOfNotNull(
+        action(ctx, "Start 5 min", open(ctx, "sprint")),
+        if (kind != "last" && LocalTime.now() < LocalTime.of(21, 0)) action(ctx, "Remind me at 9 pm", PendingIntent.getBroadcast(ctx, "snooze".hashCode(),
+            Intent(ctx, AlarmReceiver::class.java).putExtra("kind", "snooze"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) else null,
+    ).toTypedArray()
+
+    private fun poseOf(mood: String) = when (mood) {
+        "shocked" -> R.drawable.swigo_shocked; "disappointed" -> R.drawable.swigo_disappointed; "comeback" -> R.drawable.swigo_comeback
+        "sleepy" -> R.drawable.swigo_sleepy; "happy" -> R.drawable.swigo_happy; else -> R.drawable.swigo_curious
+    }
+
+    private fun postNudge(ctx: Context, n: Nudge, id: Int = NUDGE_ID) =
+        post(ctx, id, if (n.kind == "mission") CHANNEL else CHANNEL_STREAK, poseOf(n.pose), n.title, n.body, open(ctx), *nudgeActions(ctx, n.kind))
 
     private fun once(ctx: Context, key: String, stamp: String): Boolean {
         if (prefs(ctx).getString(key, null) == stamp) return false
         prefs(ctx).edit().putString(key, stamp).apply(); return true
     }
 
-    /** Morning: today's quests in SWIGO's voice. Skipped when the day is already done, paused, or nothing is active. */
-    suspend fun postIfDue(ctx: Context) {
+    /**
+     * A rung of the ladder: recomputes today from the database, then posts [kind] if today's plan still has it
+     * (nothing done yet, not in quiet hours, SWIGO not gone quiet), once per day and at most [Nudges.MAX] a day.
+     */
+    suspend fun nudge(ctx: Context, kind: String): Boolean {
         val repo = (ctx.applicationContext as RtrApp).repo
-        val a = repo.active() ?: return
-        val m = repo.mission(a)
-        val day = (m.status as? DayStatus.Journey)?.day ?: return
-        val open = m.items.filter { !it.done && it.task.priority == "required" && it.state != TaskState.SKIPPED }
-        if (open.isEmpty() || !once(ctx, "posted", a.today().toString())) return
-        postMorning(ctx, day, a.roadmap.roadmap!!.durationDays, m.dayType == "assessment", open)
+        repo.active()?.let { repo.catchUp(it) }
+        val a = repo.active() ?: return false
+        val today = a.today()
+        val n = ReminderPrefs.plan(repo.snapshot(a), today).firstOrNull { it.kind == kind } ?: return false
+        val minute = LocalTime.now().let { it.hour * 60 + it.minute }
+        val sent = prefs(ctx).getString("nudged", "")!!.split(',').filter { it.startsWith("$today:") }
+        if (minute >= Nudges.QUIET_START || "$today:$kind" in sent || sent.size >= Nudges.MAX) return false
+        prefs(ctx).edit().putString("nudged", (sent + "$today:$kind").joinToString(",")).apply()
+        postNudge(ctx, n)
+        return true
     }
-
-    private fun postMorning(ctx: Context, day: Int, total: Int, boss: Boolean, open: List<MissionItem>) {
-        val title = if (boss) "Boss gate today, Boss! Floor $day" else "Ohayo! Floor $day of $total is open"
-        val body = (if (boss) "Ooooh... this one looks serious. Clear these to conquer the gate:\n" else "\"${open.first().task.title}\" is waiting for us.\n") +
-            open.joinToString("\n") { "• ${it.task.title}" }
-        post(ctx, 1, CHANNEL, if (boss) R.drawable.swigo_shocked else R.drawable.swigo_curious, title, body, open(ctx))
-    }
-
-    private fun postGuard(ctx: Context, streak: Int, quest: String?) =
-        post(ctx, 2, CHANNEL_STREAK, R.drawable.swigo_angry, "BAKA! Your $streak-day streak ends at midnight",
-            "One quest is all it takes to keep it alive. \"${quest ?: "Open your quests"}\" Five minutes, Boss.", open(ctx))
 
     private fun postReport(ctx: Context, r: WeekReport) {
         val lines = listOfNotNull(
@@ -168,37 +185,29 @@ object Reminders {
     }
 
     /**
-     * Settings "Preview notifications": the morning, streak-guard and weekly notifications with today's real numbers,
-     * ignoring their clock times and once-a-day rules. Returns false when notifications are off or no plan is running.
+     * Settings "Preview notifications": today's reminder ladder as if nothing were done yet, and the weekly report,
+     * with real numbers, ignoring clock times and once-a-day rules. False when notifications are off or no plan runs.
      */
     suspend fun preview(ctx: Context): Boolean {
         if (!ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return false
         val repo = (ctx.applicationContext as RtrApp).repo
         val a = repo.active() ?: return false
-        val m = repo.mission(a)
-        val day = (m.status as? DayStatus.Journey)?.day ?: return false
-        val required = m.items.filter { it.task.priority == "required" }.ifEmpty { m.items }
-        if (required.isNotEmpty()) postMorning(ctx, day, a.roadmap.roadmap!!.durationDays, m.dayType == "assessment", required)
-        val streak = Streaks.current(a.streakRecords(repo.daysFlow(a.enrollment.id).first(), m.items.any { it.done }), a.settings.streak.freezes)
-        postGuard(ctx, maxOf(streak, 1), m.items.firstOrNull { !it.done }?.task?.title)
+        val snap = repo.snapshot(a)
+        if (snap.floor == null) return false
+        Nudges.plan(snap.copy(done = false, stake = maxOf(snap.stake, 1)), 8 * 60, a.today()).forEachIndexed { i, n -> postNudge(ctx, n, listOf(1, 2, 6)[i]) }
         postReport(ctx, repo.weekReport(a))
         applyRun(ctx, force = true) // the next application reminders, if there's a tracker
         return true
     }
 
-    /** Evening: guard the streak, or warn about tomorrow's boss gate. */
+    /** Evening: the ladder's 20:30 rung, or on a done day a warning about tomorrow's boss gate. */
     private suspend fun evening(ctx: Context) {
+        if (nudge(ctx, "evening")) return
         val repo = (ctx.applicationContext as RtrApp).repo
         val a = repo.active() ?: return
         val m = repo.mission(a)
-        if (m.status !is DayStatus.Journey) return
+        if (m.status !is DayStatus.Journey || m.items.none { it.done }) return
         val today = a.today()
-        val doneToday = m.items.any { it.done }
-        val streak = Streaks.current(a.streakRecords(repo.daysFlow(a.enrollment.id).first(), doneToday), a.settings.streak.freezes)
-        if (!doneToday && streak > 0 && once(ctx, "guard", today.toString())) {
-            postGuard(ctx, streak, m.items.firstOrNull { !it.done }?.task?.title)
-            return
-        }
         val tomorrow = repo.mission(a, today.plusDays(1))
         val gateDay = (tomorrow.status as? DayStatus.Journey)?.day
         if (tomorrow.dayType == "assessment" && gateDay != null && once(ctx, "gateEve", today.toString())) {
@@ -249,16 +258,33 @@ object Reminders {
 
     /** Recovery after reboot or time change (09 §2.3): post once if today's time passed, within the morning grace window. */
     suspend fun recover(ctx: Context) {
-        if (enabled(ctx) && LocalTime.now() >= time(ctx) && LocalTime.now() < LocalTime.NOON) postIfDue(ctx)
+        if (enabled(ctx) && LocalTime.now() >= time(ctx) && LocalTime.now() < LocalTime.NOON) nudge(ctx, "mission")
         schedule(ctx)
     }
 
-    suspend fun fire(ctx: Context, kind: String) = when (kind) {
-        "mission" -> postIfDue(ctx)
-        "evening" -> evening(ctx)
-        "weekly" -> weeklyRun(ctx)
-        "apply" -> applyRun(ctx)
-        else -> Unit
+    /** The 1st of the month: last month's Wrapped, if there was a plan running. */
+    private suspend fun wrapped(ctx: Context) {
+        val repo = (ctx.applicationContext as RtrApp).repo
+        if (repo.active() == null || !once(ctx, "wrapped", LocalDate.now().toString())) return
+        val month = LocalDate.now().minusMonths(1).month.name.lowercase().replaceFirstChar { it.uppercase() }
+        post(ctx, 7, CHANNEL_REPORT, R.drawable.swigo_celebrating, "Your $month, wrapped", "Quests, floors, your best day and longest streak. Ready to share.", open(ctx, "wrapped"))
+    }
+
+    suspend fun fire(ctx: Context, kind: String) {
+        when (kind) {
+            "mission", "last" -> nudge(ctx, kind)
+            "evening" -> evening(ctx)
+            "weekly" -> weeklyRun(ctx)
+            "apply" -> applyRun(ctx)
+            "wrapped" -> wrapped(ctx)
+            "snooze" -> { // "Remind me at 9 pm": tonight's 20:30 rung moves to 21:00, and comes again if it already came
+                ctx.getSystemService(NotificationManager::class.java).cancel(NUDGE_ID)
+                val today = (ctx.applicationContext as RtrApp).repo.logicalToday().toString()
+                val sent = prefs(ctx).getString("nudged", "")!!.split(',').filter { it != "$today:evening" }
+                prefs(ctx).edit().putString("nudged", sent.joinToString(",")).apply()
+                ReminderPrefs.snooze(today)
+            }
+        }
     }
 
 }
@@ -267,7 +293,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val done = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
-            try { Reminders.fire(ctx, intent.getStringExtra("kind") ?: "dayStart"); TodayWidget.update(ctx); BoardWidget.update(ctx) }
+            try { Reminders.fire(ctx, intent.getStringExtra("kind") ?: "dayStart"); TodayWidget.update(ctx); BoardWidget.update(ctx); HeatWidget.update(ctx) }
             finally { Reminders.schedule(ctx); done.finish() }
         }
     }
@@ -278,7 +304,7 @@ class SystemEventReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val done = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
-            try { Reminders.recover(ctx); TodayWidget.update(ctx); BoardWidget.update(ctx); io.github.luffy016.roottoreal.focus.Focus.restore(ctx) } finally { done.finish() }
+            try { Reminders.recover(ctx); TodayWidget.update(ctx); BoardWidget.update(ctx); HeatWidget.update(ctx); io.github.luffy016.roottoreal.focus.Focus.restore(ctx) } finally { done.finish() }
         }
     }
 }

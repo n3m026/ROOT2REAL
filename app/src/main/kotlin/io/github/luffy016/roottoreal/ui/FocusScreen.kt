@@ -20,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,7 +83,7 @@ private fun Setup() {
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("BLOCK//IT needs Accessibility access", style = MaterialTheme.typography.titleLarge)
-        Text("While a focus session runs, BLOCK//IT uses Android's Accessibility service to see which app you open, so it can cover the apps you chose to block.")
+        Text("While a focus session runs, or with Earn your scroll on, BLOCK//IT uses Android's Accessibility service to see which app you open, so it can cover the apps you chose.")
         Text("It only reads the app's name. It doesn't read what's on your screen, type or tap for you, or record anything outside focus sessions. Nothing leaves your phone: this app has no internet access.")
         Text("You can turn it off any time in Settings → Accessibility.")
         Button(onClick = { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth()) { Text("I agree, open settings") }
@@ -101,8 +102,22 @@ private fun Configure(onStart: (Int, FocusMode, Set<String>) -> Unit) {
     var chosen by remember { mutableStateOf(Focus.chosenApps(ctx).intersect(apps.map { it.first }.toSet())) }
     var minutes by remember { mutableStateOf(50) }
     var mode by remember { mutableStateOf(FocusMode.NORMAL) }
+    var earn by remember { mutableStateOf(Focus.earn(ctx)) }
+    var strict by remember { mutableStateOf(Focus.earnStrict(ctx)) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
+            Row(Modifier.fillMaxWidth().toggleable(earn, role = Role.Switch) { earn = it; Focus.setEarn(ctx, earn, strict) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Earn your scroll", style = MaterialTheme.typography.labelLarge)
+                    Text("Every day, the apps below ask for a quest first. One quest unlocks them for the day.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = earn, onCheckedChange = null)
+            }
+            if (earn) Row(Modifier.fillMaxWidth().toggleable(strict, role = Role.Checkbox) { strict = it; Focus.setEarn(ctx, earn, strict) }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = strict, onCheckedChange = null)
+                Text("Strict: no \"Open anyway\"", style = MaterialTheme.typography.bodyMedium)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Duration", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(25, 50, 90, 120).forEach { m -> FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text("$m min") }) }
@@ -117,7 +132,7 @@ private fun Configure(onStart: (Int, FocusMode, Set<String>) -> Unit) {
             Text("Apps to block (phone, messages, settings and keyboards can't be blocked)", style = MaterialTheme.typography.labelLarge)
         }
         items(apps, key = { it.first }) { (pkg, label) ->
-            Row(Modifier.fillMaxWidth().toggleable(pkg in chosen, role = Role.Checkbox) { chosen = if (pkg in chosen) chosen - pkg else chosen + pkg },
+            Row(Modifier.fillMaxWidth().toggleable(pkg in chosen, role = Role.Checkbox) { chosen = if (pkg in chosen) chosen - pkg else chosen + pkg; Focus.setChosenApps(ctx, chosen) },
                 verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = pkg in chosen, onCheckedChange = null)
                 Text(label)

@@ -130,9 +130,14 @@ flowchart LR
 | **World map** | Phases become castles, from uncharted and discovered to current, conquered and mastered; boss gates, reveals and environmental memory |
 | **Hero and Log** | Levels, ranks, 23 achievements, an expedition log with a weekly story, personal records and milestones |
 | **Journal and Camp** | A one-line end-of-day journal; Camp pauses the plan without breaking the streak or causing guilt |
-| **SWIGO** | A companion on the home-screen widget and in notifications that reacts to real events (floors, castles, training, camp) |
-| **BLOCK//IT** | Focus sessions that block distracting apps (Normal, Strict and Iron modes) |
-| **Looks** | Six themes (Graphite default), text size, reduced motion respected |
+| **SWIGO** | A companion on the home-screen widget and in notifications that reacts to real events (floors, castles, training, camp), with story chapters that unlock as you clear floors |
+| **Reminders that pull you back** | On by default, 15 minutes before your usual first quest (learned, or a time you pick). If nothing is done: a streak warning at 8:30 pm and a last call at 10 pm, at most 3 a day, none at night. Each has "Start 5 min" and "Remind me at 9 pm". After a day away SWIGO waits at the door; after a week he stops and later offers one fresh start on a Monday or the 1st |
+| **Keeping the streak** | A 10-minute focus keeps the day. One missed day between two active days is forgiven once a week. Streak freezes are spent automatically. After 8 pm an hourglass shows the time left; the flame grows with the streak, with celebrations at 7, 30, 100 and 365 days |
+| **Chests and coins** | A chest after each quest (coins, XP, a freeze, an outfit for SWIGO, a widget skin or a double-XP hour; a rare one at least every 7 chests), a big chest every 7 streak days, and a daily bonus quest that ends with the day. Coins buy freezes, outfits, widget skins and two extra looks |
+| **Pledge, share cards and Wrapped** | Sign a pledge with your finger on day 1; it comes back when you slip. Share a streak, a boss gate, a week or your Monthly Wrapped as a picture. The app never posts: you pick where it goes |
+| **Heatmap** | The last 12 months on the Log tab, the last 6 months as an Android widget |
+| **BLOCK//IT** | Focus sessions that block distracting apps (Normal, Strict and Iron modes). Optional "Earn your scroll": the apps you chose ask for a quest first each day, with "Start 5 min" and "Open anyway" after 10 seconds (or no way around it in strict mode) |
+| **Looks** | Six themes (Graphite default) plus two from the shop, text size, reduced motion respected. Optional autoplay of the next quest |
 | **Your data** | Offline. Automatic weekly backup to Downloads, export and restore, roadmap updates that keep progress |
 
 ---

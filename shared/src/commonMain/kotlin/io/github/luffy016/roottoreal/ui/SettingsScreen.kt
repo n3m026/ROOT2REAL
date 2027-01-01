@@ -47,15 +47,17 @@ fun SettingsScreen(vm: AppViewModel, today: TodayUi?, modifier: Modifier, onTour
         Section("What this app shows", "The roadmap game, your university applications, or both.")
         AppModePicker()
         HorizontalDivider()
-        Section("Reminders", "A daily notification telling you today's tasks are ready.")
+        Section("Reminders", "SWIGO reminds you when you usually start, then at 8:30 pm and 10 pm if nothing is done yet. At most 3 a day, never at night. After a week away he stops.")
         ReminderRow()
-        NotifyToggle("Streak guard", "8:30 pm: a nudge if nothing is done yet, or a heads-up before a boss gate.", io.github.luffy016.roottoreal.ReminderPrefs.streakGuard()) {
+        NotifyToggle("Streak guard", "8:30 pm and 10 pm: a nudge if nothing is done yet, or a heads-up before a boss gate.", io.github.luffy016.roottoreal.ReminderPrefs.streakGuard()) {
             io.github.luffy016.roottoreal.ReminderPrefs.setFlag("streakGuard", it) }
         NotifyToggle("Weekly report", "Sunday evening: your week in numbers.", io.github.luffy016.roottoreal.ReminderPrefs.weekly()) {
             io.github.luffy016.roottoreal.ReminderPrefs.setFlag("weekly", it) }
         NotifyToggle("Application deadlines", "9:00 am: VPD, portal and deadline reminders from your university tracker, until each one is submitted.",
             io.github.luffy016.roottoreal.ReminderPrefs.applyReminders()) { io.github.luffy016.roottoreal.ReminderPrefs.setFlag("apply", it) }
         if (today != null) OutlinedButton(onClick = vm::previewNotifications, Modifier.fillMaxWidth()) { Label("Preview notifications") }
+        NotifyToggle("Autoplay next quest", "After you finish a quest, the next one opens by itself in 5 seconds. You can cancel it.",
+            io.github.luffy016.roottoreal.store("ui").getBoolean("autoplay", true)) { io.github.luffy016.roottoreal.store("ui").edit().putBoolean("autoplay", it).apply() }
         HorizontalDivider()
         if (Env.platform.hasWidget) {
             Section("Home-screen widget", "SWIGO keeps you company: today's day, missions, streak and XP. Resize it for the small, medium or large layout. Tap SWIGO for a head pat.")
@@ -159,7 +161,7 @@ private fun LookPicker() {
 fun LookTiles() {
     val current = Looks.look
     Column {
-    Looks.all.chunked(3).forEach { rowLooks -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+    (Looks.all + io.github.luffy016.roottoreal.hooks.ownedLooks()).chunked(3).forEach { rowLooks -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
         rowLooks.forEach { l ->
             val selected = l == current
             Column(Modifier.weight(1f).fillMaxHeight()

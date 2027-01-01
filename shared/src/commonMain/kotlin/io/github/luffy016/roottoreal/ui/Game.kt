@@ -2,6 +2,7 @@ package io.github.luffy016.roottoreal.ui
 
 import io.github.luffy016.roottoreal.res.Res
 import io.github.luffy016.roottoreal.res.swigo_celebrating
+import io.github.luffy016.roottoreal.res.swigo_proud
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -136,7 +137,8 @@ fun HeroBanner(total: Int, streak: Int, titles: List<String>, lit: Boolean = tru
  * (quests and floors get smaller feedback), so it stays special. Sparks fall once; with animations off nothing moves.
  */
 @Composable
-fun MomentScreen(title: String, pose: org.jetbrains.compose.resources.DrawableResource, onDone: () -> Unit, accent: Color = Gold, button: String = "Onward", content: @Composable (pop: () -> Float) -> Unit) {
+fun MomentScreen(title: String, pose: org.jetbrains.compose.resources.DrawableResource, onDone: () -> Unit, accent: Color = Gold, button: String = "Onward",
+    shareText: String? = null, content: @Composable (pop: () -> Float) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val still = rememberReducedMotion()
     val pop = remember { Animatable(if (still) 1f else 0f) }
@@ -161,10 +163,16 @@ fun MomentScreen(title: String, pose: org.jetbrains.compose.resources.DrawableRe
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-                SwigoPortrait(pose, 150.dp)
-                Text(title, style = MaterialTheme.typography.displaySmall, color = accent, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-                content { pop.value }
-                Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(button) }
+                @Composable fun body() = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SwigoPortrait(pose, 150.dp)
+                    Text(title, style = MaterialTheme.typography.displaySmall, color = accent, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                    content { pop.value }
+                }
+                // Shared as a picture: the same card on a solid background, so it reads anywhere it's posted.
+                if (shareText != null) io.github.luffy016.roottoreal.hooks.ShareBox(shareText) {
+                    Box(Modifier.background(Brush.radialGradient(listOf(Glow, Background)), RoundedCornerShape(24.dp)).padding(16.dp)) { body() }
+                } else body()
+                Button(onClick = onDone, modifier = Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(button) }
             }
         }
     }
@@ -180,7 +188,8 @@ fun LevelUpScreen(level: Int, rank: String, newRank: Boolean, onDone: () -> Unit
 
 /** A boss gate conquered: the biggest moment on the road, after level-ups. */
 @Composable
-fun GateMoment(stage: String, floor: Int, nextStage: String?, onDone: () -> Unit) = MomentScreen("Area cleared", Res.drawable.swigo_celebrating, onDone, accent = Emerald) { pop ->
+fun GateMoment(stage: String, floor: Int, nextStage: String?, onDone: () -> Unit) = MomentScreen("Area cleared", Res.drawable.swigo_celebrating, onDone, accent = Emerald,
+    shareText = "Boss gate on floor $floor conquered: $stage. #ROOTTOREAL") { pop ->
     Text(stage, style = MaterialTheme.typography.headlineSmall, color = Ink, textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = 16.dp).graphicsLayer { alpha = pop().coerceIn(0f, 1f) })
     Text("Boss gate on floor $floor conquered." + (nextStage?.let { " The road to $it is open." } ?: ""), style = MaterialTheme.typography.bodyLarge,
@@ -189,3 +198,20 @@ fun GateMoment(stage: String, floor: Int, nextStage: String?, onDone: () -> Unit
 }
 
 private class Spark(val x: Float, val phase: Float, val speed: Float, val r: Float, val color: Color)
+
+/** The streak, big: every 7, 30, 100 and 365 days (once each), and from the streak tile on Hero to share it. */
+@Composable
+fun StreakMoment(days: Int, milestone: Boolean, onDone: () -> Unit) = MomentScreen(if (milestone) "$days-day streak!" else "$days-day streak",
+    if (milestone) Res.drawable.swigo_celebrating else Res.drawable.swigo_proud, onDone, accent = Ember, button = if (milestone) "Keep it going" else "Close",
+    shareText = "$days days in a row on ROOT//TO//REAL.") { pop ->
+    Box(Modifier.padding(vertical = 16.dp).graphicsLayer { scaleX = pop(); scaleY = pop() }) {
+        Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = Ember, modifier = Modifier.size((48 + minOf(days, 100) / 2).dp))
+    }
+    Text(when {
+        days >= 365 -> "A whole year. SWIGO is speechless."
+        days >= 100 -> "Triple digits. This is who you are now."
+        days >= 30 -> "A month without missing twice. That's a habit."
+        days >= 7 -> "One full week. The week chest is yours."
+        else -> "Every day you show up, it grows."
+    }, style = MaterialTheme.typography.bodyLarge, color = Muted, textAlign = TextAlign.Center)
+}

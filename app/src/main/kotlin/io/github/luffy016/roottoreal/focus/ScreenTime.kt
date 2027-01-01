@@ -94,9 +94,9 @@ object ScreenTime {
 
     /** Home screens, the system bars and this app (release and preview): time in them isn't screen time to win back. */
     private fun skip(ctx: Context): Set<String> {
-        val me = ctx.packageName.removeSuffix(".preview")
+        val me = ctx.packageName.removeSuffix(".preview").removeSuffix(".fresh")
         return ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            .map { it.activityInfo.packageName }.toSet() + setOf(me, "$me.preview", "com.android.systemui", "android")
+            .map { it.activityInfo.packageName }.toSet() + setOf(me, "$me.preview", "$me.fresh", "com.android.systemui", "android")
     }
 
     /** One day, live (today runs up to now). */

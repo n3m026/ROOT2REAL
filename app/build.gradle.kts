@@ -44,6 +44,14 @@ android {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The release app under its own ID: installs next to a real one and starts empty, as a new user sees it.
+        create("fresh") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.findByName("release")
+            applicationIdSuffix = ".fresh"
+            versionNameSuffix = "-fresh"
+            matchingFallbacks += "release"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

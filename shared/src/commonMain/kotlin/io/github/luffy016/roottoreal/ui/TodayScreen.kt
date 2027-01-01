@@ -109,7 +109,7 @@ import kotlinx.datetime.toLocalDateTime
 fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionItem, TaskState) -> Unit, onCheck: (MissionItem, String) -> Unit, onFocus: () -> Unit,
     openQuest: String? = null, onQuestOpened: () -> Unit = {},
     onJournal: (String, Int) -> Unit = { _, _ -> }, onCamp: (Boolean, Int) -> Unit = { _, _ -> }, onBreakCamp: () -> Unit = {}, onApply: () -> Unit = {},
-    onShop: () -> Unit = {}, onSprint: () -> Unit = {}, onRestart: () -> Unit = {}) {
+    onShop: () -> Unit = {}, onSprint: () -> Unit = {}, onRestart: () -> Unit = {}, onScreenTime: () -> Unit = {}) {
     val m = ui.mission
     val total = ui.active.roadmap.roadmap!!.durationDays
     // null until loaded: no "LV 1, 0 XP" flash while the records arrive.
@@ -250,6 +250,7 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                     }
                 }
                 if (m.status !is DayStatus.NotStarted) RewardsTile(repo, ui.active, m, streak, activeToday, onShop, Modifier.entrance(3))
+                if (io.github.luffy016.roottoreal.Env.platform.hasScreenTime) io.github.luffy016.roottoreal.Env.platform.ScreenTimeCard(Modifier.entrance(3), onScreenTime)
                 if (m.status is DayStatus.Journey) PledgeCard(ui.active, Modifier.entrance(3))
                 dayNote?.let { Text(it, color = if (boss || attempt > 0) Crimson else Amber, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp).entrance(3)) }
                 m.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(horizontal = 4.dp)) }

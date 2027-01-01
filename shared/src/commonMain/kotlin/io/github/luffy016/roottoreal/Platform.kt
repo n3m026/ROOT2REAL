@@ -53,6 +53,10 @@ interface Platform {
     val canBlockApps: Boolean get() = false
     /** The focus screen: F*CK//DISTRACTIONS on Android, a plain focus timer elsewhere. */
     @Composable fun FocusScreen(modifier: Modifier, onClose: () -> Unit)
+    /** Screen time from the OS's own usage numbers, read on the device (Android: Usage access). Nothing elsewhere yet. */
+    val hasScreenTime: Boolean get() = false
+    @Composable fun ScreenTimeCard(modifier: Modifier, onOpen: () -> Unit) {}
+    @Composable fun ScreenTimeScreen(modifier: Modifier, onClose: () -> Unit) {}
 }
 
 /** Milliseconds since 1970, on every platform. */

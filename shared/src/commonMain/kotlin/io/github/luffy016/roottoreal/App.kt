@@ -116,7 +116,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         var journal by rememberSaveable { mutableStateOf(false) }
         var apply by rememberSaveable { mutableStateOf(false) }
         var vision by rememberSaveable { mutableStateOf(false) }
-        // Full-screen pages over the tabs: "shop", "story", "wrapped" (month in wrappedAt), "sprint"; "" = none.
+        // Full-screen pages over the tabs: "shop", "story", "wrapped" (month in wrappedAt), "sprint", "screen" (screen time); "" = none.
         var page by rememberSaveable { mutableStateOf("") }
         var wrappedAt by rememberSaveable { mutableStateOf(0) }
         // SWIGO's tour: -1 = not showing; runs once after the first roadmap, replayable from Settings.
@@ -231,6 +231,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             today?.let { t ->
                 when (page) {
                     "shop" -> return@Scaffold io.github.luffy016.roottoreal.hooks.ShopScreen(m) { page = "" }
+                    "screen" -> return@Scaffold Env.platform.ScreenTimeScreen(m) { page = "" }
                     "story" -> return@Scaffold io.github.luffy016.roottoreal.hooks.StoryScreen(vm.repo, t, m) { page = "" }
                     "wrapped" -> return@Scaffold io.github.luffy016.roottoreal.hooks.WrappedScreen(vm.repo, t.active, wrappedAt / 12,
                         kotlinx.datetime.Month.entries[wrappedAt % 12], m) { page = "" }
@@ -259,7 +260,8 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                         TodayScreen(it, vm.repo, m, vm::setState, vm::toggleCheck, onFocus = { focus = true },
                             openQuest = launch.quest.value, onQuestOpened = { launch.quest.value = null },
                             onJournal = vm::saveJournal, onCamp = vm::makeCamp, onBreakCamp = vm::breakCamp, onApply = { apply = true },
-                            onShop = { page = "shop" }, onSprint = { page = "sprint" }, onRestart = { vm.restartOn(it.active.today()) })
+                            onShop = { page = "shop" }, onSprint = { page = "sprint" }, onRestart = { vm.restartOn(it.active.today()) },
+                            onScreenTime = { page = "screen" })
                     } ?: Welcome(m, rememberFileActions(vm))
                     Tab.Recite -> ReciteScreen(vm, recite, today != null, ready, m)
                     Tab.Championship -> ChampionshipScreen(vm.repo, today, m, onShop = { page = "shop" }, onStory = { page = "story" })

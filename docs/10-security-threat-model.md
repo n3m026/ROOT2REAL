@@ -12,6 +12,7 @@ Related: [RTR §15.3](../spec/RTR-SPEC.md) · [VALIDATION.md](../spec/VALIDATION
 | Learning progress, history, XP | Months of the user's effort. Losing it destroys trust. |
 | Journal entries and attachments | May contain sensitive material: lab screenshots, logs, notes about work or employers. |
 | Accessibility privilege | A powerful capability. If abused, it could observe app usage. |
+| Usage access (screen time) | Android's record of which apps were open and when. Reveals habits if it leaked. |
 | Device usability and safety | F\*CK//DISTRACTIONS must never prevent emergency calls or normal device control. |
 | The user's trust in claims | "Offline", "no tracking", "only reads package names" must be verifiably true. |
 | Release signing key / package identity | Needed to ship updates and for Android developer verification. Loss is unrecoverable. |
@@ -114,6 +115,14 @@ flowchart LR
 | Misuse if the app were compromised | No INTERNET permission, so even a compromised app can't send data out. Small, isolated module, reviewed separately |
 | Locking the user out (safety) | Protected packages (08 §5). No mode prevents disabling the service or uninstalling. Emergency calls always available |
 | Policy violation (misdeclaration) | `isAccessibilityTool = false`. Disclosure and consent per Play policy text |
+
+### TB5b — Usage access (screen time, Android)
+
+| Threat | Mitigation |
+|---|---|
+| Over-collection | Only app package names and foreground times are read (`UsageStatsManager`), on the phone. One total per day is kept in the private "screen" preferences, plus the baseline; per-app times are shown and then dropped |
+| Leaking the usage record | No INTERNET permission. The per-day totals are not in the app's backup file or exports |
+| Granted without understanding | The permission can only be switched on by the user in Settings > Usage access, after a plain disclosure screen. Revocable any time from the same screen |
 
 ### TB6 — Widget, notifications and the lock screen
 

@@ -64,6 +64,9 @@ class AndroidPlatform(private val ctx: Context) : Platform {
     override val reducedMotion get() = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     override val canBlockApps = true
     @Composable override fun FocusScreen(modifier: Modifier, onClose: () -> Unit) = io.github.luffy016.roottoreal.ui.FocusScreen(modifier, onClose)
+    override val hasScreenTime = true
+    @Composable override fun ScreenTimeCard(modifier: Modifier, onOpen: () -> Unit) = io.github.luffy016.roottoreal.ui.ScreenTimeCard(modifier, onOpen)
+    @Composable override fun ScreenTimeScreen(modifier: Modifier, onClose: () -> Unit) = io.github.luffy016.roottoreal.ui.ScreenTimeScreen(modifier, onClose)
 
     companion object {
         /** The visible activity, for permission prompts. */

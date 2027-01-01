@@ -61,12 +61,15 @@ import io.github.luffy016.roottoreal.res.swigo_proud
 import java.time.LocalDate
 import java.time.format.TextStyle as NameStyle
 import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private fun Long.hm() = milliseconds.short()
-private fun day(d: LocalDate, style: NameStyle = NameStyle.SHORT) = d.dayOfWeek.getDisplayName(style, Locale.getDefault())
+private fun day(d: LocalDate, locale: Locale, style: NameStyle = NameStyle.SHORT) = d.dayOfWeek.getDisplayName(style, locale)
+/** The app's language, read so that a change redraws the names. */
+@Composable private fun locale(): Locale = LocalConfiguration.current.locales[0]
 
 /** Bumps once per return to the app, so the numbers are fresh; 0 until the first resume. */
 @Composable
@@ -266,7 +269,8 @@ private fun Hero(r: Report, line: ScreenTime.Baseline) {
                     }
                     won > 0 -> {
                         CountingText((won / 60_000).toInt(), Numeral.copy(fontSize = 40.sp, lineHeight = 48.sp), Emerald) { (it * 60_000L).hm() }
-                        Text("won back since ${day(r.days.first().first)} ${r.days.first().first.dayOfMonth} ${r.days.first().first.month.getDisplayName(NameStyle.SHORT, Locale.getDefault())}",
+                        val first = r.days.first().first; val loc = locale()
+                        Text("won back since ${day(first, loc)} ${first.dayOfMonth} ${first.month.getDisplayName(NameStyle.SHORT, loc)}",
                             style = MaterialTheme.typography.labelLarge, color = Muted)
                     }
                     else -> {
@@ -353,12 +357,13 @@ private fun AppLine(a: AppUse, blocked: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun Week(week: List<Pair<LocalDate, Long?>>, line: Long?, modifier: Modifier) {
     val still = rememberReducedMotion()
+    val loc = locale()
     val grow = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(700)) }
     val max = maxOf(line ?: 0L, week.maxOf { it.second ?: 0L }, 1L) * 1.15f // headroom, so the line never sits on the top edge
     val under = Emerald; val over = Amber; val empty = Border; val dash = Gold
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-        contentDescription = week.joinToString(", ") { (d, ms) -> "${day(d, NameStyle.FULL)} ${ms?.hm() ?: "no record"}" } +
+        contentDescription = week.joinToString(", ") { (d, ms) -> "${day(d, loc, NameStyle.FULL)} ${ms?.hm() ?: "no record"}" } +
             (line?.let { ". Old average ${it.hm()}" } ?: "")
     }) {
         Canvas(Modifier.fillMaxWidth().height(120.dp)) {
@@ -377,7 +382,7 @@ private fun Week(week: List<Pair<LocalDate, Long?>>, line: Long?, modifier: Modi
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             week.forEachIndexed { i, (d, _) ->
-                Text(if (i == week.lastIndex) "Today" else day(d, NameStyle.NARROW), style = MaterialTheme.typography.labelMedium,
+                Text(if (i == week.lastIndex) "Today" else day(d, loc, NameStyle.NARROW), style = MaterialTheme.typography.labelMedium,
                     color = Muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
             }
         }

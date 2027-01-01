@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("quest")?.let { launch.quest.value = it }
         if (intent.getBooleanExtra("report", false)) launch.report.value = true
         if (intent.getBooleanExtra("apply", false)) launch.apply.value = true
+        if (intent.getBooleanExtra("board", false)) { launch.apply.value = true; io.github.luffy016.roottoreal.apply.openBoard.value = true }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

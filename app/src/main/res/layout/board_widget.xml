@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vision board widget (BoardWidget.kt): the lead dream's photo edge to edge, its name in chalk, the days to the semester and the why.
+     Launchers don't load app fonts in widgets, so the chalk lines are drawn as pictures (place, days); the text views show in the picker's preview. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/board_frame" android:clipToOutline="true">
+    <ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="bottom" android:padding="14dp" android:background="@drawable/board_scrim">
+        <TextView android:id="@+id/place_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="24sp" android:textColor="#F2F1EC" android:maxLines="1" android:text="MY DREAM" />
+        <TextView android:id="@+id/days_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFD58A" android:maxLines="1" android:text="DAYS TO GO" />
+        <ImageView android:id="@+id/place" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no" android:visibility="gone" />
+        <ImageView android:id="@+id/days" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no" android:visibility="gone" />
+        <TextView android:id="@+id/why" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="12sp"
+            android:textColor="#E6FFFFFF" android:maxLines="2" android:ellipsize="end" android:shadowColor="#99000000" android:shadowRadius="4" android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

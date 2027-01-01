@@ -26,8 +26,8 @@ interface Platform {
     /** Home-screen widget (Android only for now). */
     val hasWidget: Boolean get() = false
     fun refreshWidget() {}
-    /** Ask the launcher to add the widget. */
-    fun pinWidget() {}
+    /** Ask the launcher to add the widget: SWIGO, or the vision board ([board]). */
+    fun pinWidget(board: Boolean = false) {}
     /** Where automatic and "back up now" backups go, in words ("Downloads/ROOT2ROUTE"). */
     val backupPlace: String
     /** Re-arm reminders after their settings or the day start changed. */

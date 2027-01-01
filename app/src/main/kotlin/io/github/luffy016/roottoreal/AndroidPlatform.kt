@@ -25,10 +25,10 @@ class AndroidPlatform(private val ctx: Context) : Platform {
     override suspend fun seed(repo: Repo) = PreviewSeed.run(ctx, repo)
 
     override val hasWidget = true
-    override fun refreshWidget() = TodayWidget.refresh(ctx)
-    override fun pinWidget() {
+    override fun refreshWidget() { TodayWidget.refresh(ctx); BoardWidget.refresh(ctx) }
+    override fun pinWidget(board: Boolean) {
         val mgr = ctx.getSystemService(AppWidgetManager::class.java)
-        if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(ComponentName(ctx, TodayWidget::class.java), null, null)
+        if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(ComponentName(ctx, if (board) BoardWidget::class.java else TodayWidget::class.java), null, null)
     }
 
     override fun scheduleReminders() = Reminders.schedule(ctx)

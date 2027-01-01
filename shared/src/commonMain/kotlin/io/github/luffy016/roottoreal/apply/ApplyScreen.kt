@@ -52,6 +52,8 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -170,15 +172,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
-/** The four places on the tracker's own bar; the + in the middle adds things. */
+/** The places on the tracker's own bar; the + adds things. */
 private enum class Place(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Filled.Home), Unis("Universities", Icons.Filled.AccountBalance), Lists("Checklists", Icons.Filled.Checklist), Progress("Progress", Icons.Filled.BarChart)
+    Home("Home", Icons.Filled.Home), Board("Board", Icons.Filled.PushPin), Unis("Universities", Icons.Filled.AccountBalance), Lists("Checklists", Icons.Filled.Checklist), Progress("Progress", Icons.Filled.BarChart)
 }
 
 private val desktop get() = Env.platform.kind == Platform.Kind.Desktop
 
+/** Set from outside (the board widget): the tracker opens on the Board tab. */
+val openBoard = mutableStateOf(false)
+
 /**
- * The admissions tracker as its own space, with its own bar (Home, Universities, +, Checklists, Progress).
+ * The admissions tracker as its own space, with its own bar (Home, Board, +, Universities, Checklists, Progress).
  * Pages (a university, the calendar, the shared documents, a checklist, settings) open on top and Back closes them,
  * following the finger with the system's predictive back. [onClose] is null when the tracker is the whole app.
  */
@@ -218,6 +223,10 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
     BackHandler(enabled = pages.isEmpty() && (place != Place.Home || onClose != null)) {
         if (place != Place.Home) place = Place.Home else onClose?.invoke()
     }
+    // Back (and leaving the tab) ends arranging the wall first.
+    BackHandler(enabled = Board.arranging) { Board.arranging = false }
+    LaunchedEffect(place, stack) { if (place != Place.Board || stack.isNotEmpty()) Board.arranging = false }
+    LaunchedEffect(openBoard.value) { if (openBoard.value) { stack = ""; place = Place.Board; openBoard.value = false } }
 
     // Undo: the change is already saved; Undo puts the old state back unless something else changed since.
     val undo: (String, (Tracker) -> Tracker) -> Unit = { message, change ->
@@ -290,7 +299,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
         if (commands) CommandMenu(t, onDismiss = { commands = false }) { cmd ->
             commands = false
             when (cmd) {
-                "home", "unis", "lists", "progress" -> { stack = ""; place = Place.entries.first { it.name.lowercase() == cmd || (cmd == "unis" && it == Place.Unis) || (cmd == "lists" && it == Place.Lists) } }
+                "home", "board", "unis", "lists", "progress" -> { stack = ""; place = Place.entries.first { it.name.lowercase() == cmd || (cmd == "unis" && it == Place.Unis) || (cmd == "lists" && it == Place.Lists) } }
                 "event" -> editing = CustomEvent(t.newCustomId(), "", today)
                 "list" -> newList = MyList(t.newListId(), "")
                 "uni" -> addUni = true
@@ -326,7 +335,7 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                 else Box(Modifier.size(16.dp))
                 Column(Modifier.weight(1f)) {
                     val title = when {
-                        top == null -> if (place == Place.Home) "Applications" else place.label
+                        top == null -> when (place) { Place.Home -> "Applications"; Place.Board -> "Vision board"; else -> place.label }
                         top.startsWith("uni:") -> t?.uni(top.split(':')[1])?.university.orEmpty()
                         top.startsWith("list:") -> t?.lists?.firstOrNull { it.id == top.removePrefix("list:") }?.title.orEmpty()
                         top == "cal" -> "Calendar"; top == "docs" -> "Shared documents"; top == "dream" -> "Dream board"; else -> "Settings"
@@ -339,12 +348,16 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                     Hint(if (desktop) "Search and commands · Ctrl K" else "Search and commands") {
                         IconButton(onClick = { commands = true }) { Icon(Icons.Filled.Search, contentDescription = "Search and commands") }
                     }
+                    if (place == Place.Board) Hint("Customise the board") {
+                        IconButton(onClick = { Board.customising = true }) { Icon(Icons.Filled.Tune, contentDescription = "Customise the board") }
+                    }
                     Hint("Calendar") { IconButton(onClick = { push("cal") }) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendar") } }
                     Hint("Settings") { IconButton(onClick = { push("settings") }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") } }
                 }
             }
         }, bottomBar = {
-            if (t != null && top == null) io.github.luffy016.roottoreal.ui.FloatingBar(Place.entries.map { it.icon to it.label }, place.ordinal,
+            if (t != null && top == null && Board.arranging) ArrangeBar()
+            else if (t != null && top == null) io.github.luffy016.roottoreal.ui.FloatingBar(Place.entries.map { it.icon to it.label }, place.ordinal,
                 onSelect = { place = Place.entries[it] }, center = { AddButton(open = adding) { adding = true } }, centerAt = 2)
         }) { pad ->
             if (t == null) {
@@ -388,7 +401,7 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
                  onEdit: (CustomEvent) -> Unit, onPlace: (Place) -> Unit, onNewList: () -> Unit,
                  onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit) {
     val list = Modifier.fillMaxSize().padding(pad)
-    val home = key == Place.Home.name
+    val home = key == Place.Home.name || key == Place.Board.name
     val edge = PaddingValues(start = 16.dp, end = 16.dp, top = if (home) 0.dp else 8.dp, bottom = 32.dp)
     if (key.startsWith("uni:")) {
         val parts = key.split(':')
@@ -402,11 +415,12 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
             key == "dream" -> dreamPage(t)
             key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare, onTemplate = onTemplate)
             key.startsWith("list:") -> t.lists.firstOrNull { it.id == key.removePrefix("list:") }?.let { l -> listPage(l, onDeleted = pop) }
+            key == Place.Board.name -> item { VisionBoard(t, today, onDocs = { push("docs") }, onEdit = { push("dream") }) }
             key == Place.Unis.name -> uniList(t, today, query, onQuery, stage, onStage) { push("uni:$it:0") }
             key == Place.Lists.name -> checklists(t, listView, onListView, onDocs = { push("docs") }, onUni = { push("uni:$it:2") }, onList = { push("list:$it") }, onNew = onNewList)
             key == Place.Progress.name -> progressPage(t, progressView, onProgressView) { push("uni:$it:2") }
             else -> home(t, today, onCalendar = { push("cal") }, onOpen = { e -> e.custom?.let(onEdit) ?: e.uni?.let { push("uni:${it.id}:0") } },
-                onPlace = onPlace, onDocs = { push("docs") }, onDream = { push("dream") })
+                onPlace = onPlace, onDocs = { push("docs") })
         }
     }
 }
@@ -458,7 +472,7 @@ private fun CommandMenu(t: Tracker, onDismiss: () -> Unit, onRun: (String) -> Un
     var q by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val all = listOf("home" to "Home", "unis" to "Universities", "lists" to "Checklists", "progress" to "Progress", "cal" to "Calendar",
+    val all = listOf("home" to "Home", "board" to "Vision board", "unis" to "Universities", "lists" to "Checklists", "progress" to "Progress", "cal" to "Calendar",
         "docs" to "Shared documents", "settings" to "Settings", "dream" to "Dream board", "event" to "New calendar event", "list" to "New checklist", "uni" to "Add a university",
         "import" to "Update from Excel", "template" to "Get the Excel template", "export" to "Export Excel", "ics" to "Add dates to the phone calendar", "share" to "Share today's reminders") +
         t.unis.map { "uni:${it.id}:0" to it.university } + t.lists.map { "list:${it.id}" to it.title }
@@ -482,12 +496,11 @@ private fun CommandMenu(t: Tracker, onDismiss: () -> Unit, onRun: (String) -> Un
     })
 }
 
-/** Home: Earth spinning to the destination, the vision board, then the glass hero, the next dates in words, and shortcuts. */
-private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> Unit, onOpen: (Event) -> Unit, onPlace: (Place) -> Unit, onDocs: () -> Unit, onDream: () -> Unit) {
+/** Home: Earth flying in to the destination, then the glass hero, the next dates in words, and shortcuts. */
+private fun LazyListScope.home(t: Tracker, today: LocalDate, onCalendar: () -> Unit, onOpen: (Event) -> Unit, onPlace: (Place) -> Unit, onDocs: () -> Unit) {
     val events = t.events(today)
     val next = events.firstOrNull { it.state != EventState.DONE && it.date >= today }
     item { GlobeHero(t) }
-    item { VisionBoard(t, today, onDocs = onDocs, onEdit = onDream) }
     item { Hero(t, today, next) }
     item {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {

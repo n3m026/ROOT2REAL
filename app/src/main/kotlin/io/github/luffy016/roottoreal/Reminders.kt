@@ -267,7 +267,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val done = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
-            try { Reminders.fire(ctx, intent.getStringExtra("kind") ?: "dayStart"); TodayWidget.update(ctx) }
+            try { Reminders.fire(ctx, intent.getStringExtra("kind") ?: "dayStart"); TodayWidget.update(ctx); BoardWidget.update(ctx) }
             finally { Reminders.schedule(ctx); done.finish() }
         }
     }
@@ -278,7 +278,7 @@ class SystemEventReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val done = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
-            try { Reminders.recover(ctx); TodayWidget.update(ctx); io.github.luffy016.roottoreal.focus.Focus.restore(ctx) } finally { done.finish() }
+            try { Reminders.recover(ctx); TodayWidget.update(ctx); BoardWidget.update(ctx); io.github.luffy016.roottoreal.focus.Focus.restore(ctx) } finally { done.finish() }
         }
     }
 }

@@ -59,6 +59,13 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".BoardWidget" android:exported="true" android:label="@string/board_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_board_info" />
+        </receiver>
+
         <receiver android:name=".TodayWidget" android:exported="true" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

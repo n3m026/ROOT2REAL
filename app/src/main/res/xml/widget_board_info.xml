@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vision board widget (BoardWidget.kt). Refreshed by the app when the dream or the semester date changes and at the
+     start of each day; the 6-hour update only keeps the day count right if those alarms are held back. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/board_widget"
+    android:previewLayout="@layout/board_widget"
+    android:description="@string/board_widget_description"
+    android:widgetCategory="home_screen" />

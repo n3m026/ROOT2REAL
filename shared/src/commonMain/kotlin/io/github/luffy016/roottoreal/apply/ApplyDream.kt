@@ -105,10 +105,10 @@ internal object Dream {
     fun chosen(t: Tracker?): List<Destination> = (countries ?: listOfNotNull(DESTINATIONS.firstOrNull { it.country.equals(t?.profile?.targetCountry, true) }?.code)
         .ifEmpty { listOf("DE") }).mapNotNull { c -> DESTINATIONS.firstOrNull { it.code == c } }
 
-    fun chooseCountries(codes: List<String>) { countries = codes; p.edit().putString("countries", codes.joinToString(",")).apply() }
-    fun chooseLead(key: String) { lead = key; p.edit().putString("lead", key).apply() }
-    fun chooseWhy(text: String) { why = text.trim(); p.edit().putString("why", why).apply() }
-    private fun saveOwn(list: List<OwnPhoto>) { own = list; p.edit().putString("own", json.encodeToString(ListSerializer(OwnPhoto.serializer()), list)).apply() }
+    fun chooseCountries(codes: List<String>) { countries = codes; p.edit().putString("countries", codes.joinToString(",")).apply(); Env.platform.refreshWidget() }
+    fun chooseLead(key: String) { lead = key; p.edit().putString("lead", key).apply(); Env.platform.refreshWidget() }
+    fun chooseWhy(text: String) { why = text.trim(); p.edit().putString("why", why).apply(); Env.platform.refreshWidget() }
+    private fun saveOwn(list: List<OwnPhoto>) { own = list; p.edit().putString("own", json.encodeToString(ListSerializer(OwnPhoto.serializer()), list)).apply(); Env.platform.refreshWidget() }
 
     /** Saves a picture (already shrunk) and puts it on the board; returns its id. */
     fun addPhoto(bytes: ByteArray, caption: String): String {

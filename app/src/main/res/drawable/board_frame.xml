@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vision board widget: slate behind the photo while it loads; rounded like the SWIGO widget. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1F2528" />
+    <corners android:radius="24dp" />
+</shape>

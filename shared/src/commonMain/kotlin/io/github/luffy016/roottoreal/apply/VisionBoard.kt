@@ -29,7 +29,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -78,8 +88,14 @@ private val Chalk = Color(0xFFF2F1EC)
 private val Beam = Color(0xFFFFF1D6)
 private val PrintWhite = Color(0xFFF3F1EA)
 private val Can = Color(0xFF0A0B0C)
-/** How dark the wall is away from the lamps. */
-private const val DARK = 0.5f
+
+/** What the wall is made of: its colour top to bottom, what's written on it ([glow]: chalk dust glows, marker doesn't), and how dark it gets away from the lamps. */
+internal enum class Wall(val label: String, val top: Color, val bottom: Color, val ink: Color, val glow: Boolean, val dark: Float) {
+    Chalkboard("Chalkboard", Slate, SlateLow, Chalk, true, 0.5f),
+    Cork("Cork board", Color(0xFFB08458), Color(0xFF8A6238), Color(0xFF1C1712), false, 0.32f),
+    Concrete("Concrete", Color(0xFF55585B), Color(0xFF36393B), Chalk, true, 0.45f),
+    Brick("Brick", Color(0xFF7A3426), Color(0xFF4E2119), Chalk, true, 0.45f),
+}
 private val Tilts = listOf(-2f, 1.5f, 1f, -1.5f, 2f, -1f)
 // Chalked up fresh every day: one at the top of the wall, another at the bottom.
 private val Quotes = listOf("NO EXCUSES", "ONE FORM AT A TIME", "FAIL AGAIN. FAIL BETTER.", "THE WORLD IS WAITING", "KEEP MOVING", "BET ON YOURSELF", "MAKE THEM SAY YES", "GO FURTHER")
@@ -87,34 +103,39 @@ private val Quotes = listOf("NO EXCUSES", "ONE FORM AT A TIME", "FAIL AGAIN. FAI
 private val Flicker = keyframes<Float> { durationMillis = 900; 0.7f at 70; 0.05f at 140; 0.9f at 220; 0.2f at 330; 0.85f at 420; 1f at 900 }
 
 /** Wall units (the wall is 360 wide) and the chalk. Type is sized in wall units too, so the wall keeps its layout on any screen. */
-private class Kit(val u: Dp, private val density: Density, private val font: FontFamily) {
+private class Kit(val u: Dp, private val density: Density, private val font: FontFamily, val wall: Wall) {
+    val ink = wall.ink
     fun sp(n: Float) = with(density) { (u * n).toSp() }
     fun px(n: Float) = with(density) { (u * n).toPx() }
     fun chalk(size: Float, alpha: Float = 0.92f, align: TextAlign = TextAlign.Start) = TextStyle(fontFamily = font, fontSize = sp(size), lineHeight = sp(size * 1.15f),
-        letterSpacing = sp(size * 0.05f), color = Chalk.copy(alpha = alpha), textAlign = align, shadow = Shadow(Chalk.copy(alpha = 0.3f * alpha), blurRadius = px(2.5f)))
+        letterSpacing = sp(size * 0.05f), color = ink.copy(alpha = alpha), textAlign = align, shadow = if (wall.glow) Shadow(ink.copy(alpha = 0.3f * alpha), blurRadius = px(2.5f)) else null)
 }
 
 /** A stretch of wall lit by its own lamps: [top] to [bottom] in wall units, lamps at [lamps] (x), its pool of light centred at [pool]. */
 private class Spot(val top: Float, val bottom: Float, val lamps: List<Float>, val pool: Float)
 
 /**
- * The vision board under the globe: a dark slate wall with the dream pinned to it and chalked up like a travel wall.
+ * The vision board, a tab of its own: a dark wall with the dream pinned to it and chalked up like a travel wall.
  * The lead destination as a big print under the year, the other places and the user's own photos as smaller prints,
  * more places in grey, and the why, the countdown and the documents in chalk. Each stretch of wall has its own lamps,
  * which flicker on as it scrolls into view. Tapping does what it shows: a print moves to the top, a grey print joins the
- * board, the why and the countdown open their editors, the documents open, the big print opens the board's settings.
+ * board, the why and the countdown open their editors, the documents open, the big print opens the photos and places.
+ * The user makes it theirs ([Board]): what the wall is made of, what hangs on it, their own notes, and where everything sits.
  */
 @Composable
 internal fun VisionBoard(t: Tracker, today: LocalDate, onDocs: () -> Unit, onEdit: () -> Unit) {
     var dating by remember { mutableStateOf(false) }
     var why by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<Note?>(null) }
     if (dating) PickDate(t.profile.semesterStart ?: today, onDismiss = { dating = false }) { d -> edit { it.withProfile(it.profile.copy(semesterStart = d)) } }
     if (why) WhyDialog { why = false }
+    note?.let { NoteDialog(it) { note = null } }
     val chosen = Dream.chosen(t)
     val lead = leadKey(t)
+    val hidden = Board.hidden
     // Everything but the big print, then an empty frame that adds a photo.
     val prints: List<String?> = (chosen.map { "c:${it.code}" } + Dream.own.map { "o:${it.id}" }).filter { it != lead } + null
-    val more = DESTINATIONS.filter { d -> chosen.none { it.code == d.code } }.take(6)
+    val more = if ("more" in hidden) emptyList() else DESTINATIONS.filter { d -> chosen.none { it.code == d.code } }.take(6)
     val day = today.toEpochDays().toInt()
     val (done, started, todo) = t.overall()
     val docs = done + started + todo
@@ -129,7 +150,8 @@ internal fun VisionBoard(t: Tracker, today: LocalDate, onDocs: () -> Unit, onEdi
     val gridTop = s2 + 64f
     val gridEnd = gridTop + (prints.size + 1) / 2 * 178f
     val moreTop = gridEnd + 8f
-    val s3 = (if (more.isEmpty()) gridEnd else moreTop + 44f + (more.size + 2) / 3 * 118f) + 24f
+    val moreH = 44f + (more.size + 2) / 3 * 118f
+    val s3 = (if (more.isEmpty()) gridEnd else moreTop + moreH) + 24f
     val end = s3 + 410f
     val spots = listOf(Spot(0f, s2, listOf(72f, 288f), 200f), Spot(s2, s3, listOf(90f, 270f), (s2 + s3) / 2), Spot(s3, end, listOf(180f), s3 + 190f))
 
@@ -140,27 +162,37 @@ internal fun VisionBoard(t: Tracker, today: LocalDate, onDocs: () -> Unit, onEdi
     val window = LocalWindowInfo.current
     val font = FontFamily(Font(Res.font.chalk))
     val density = LocalDensity.current
+    // The wall unit at the middle of the screen: where a new note goes.
+    val mid = remember { floatArrayOf(200f) }
+    if (Board.customising) CustomiseSheet(onEdit = onEdit) { quote ->
+        note = Note("n" + io.github.luffy016.roottoreal.nowMs(), "", quote, if (quote) 30f else 60f, mid[0].coerceIn(20f, end - 120f))
+    }
 
     PhotoAdder { busy, add ->
         BoxWithConstraints(Modifier.fullBleed(16.dp).fillMaxWidth()) {
-            val k = Kit(minOf(maxWidth, 480.dp) / 360f, density, font)
+            val k = Kit(minOf(maxWidth, 480.dp) / 360f, density, font, Board.wall)
             Box(Modifier.fillMaxWidth().height(k.u * end).onGloballyPositioned { c ->
                 val y = c.positionInWindow().y
+                mid[0] = (window.containerSize.height / 2 - y) / k.px(1f)
                 spots.forEachIndexed { i, s -> if (!due[i] && y + k.px(s.top + 140f) < window.containerSize.height * 0.85f) due[i] = true }
             }) {
                 Canvas(Modifier.matchParentSize()) { wall(k) }
                 Box(Modifier.align(Alignment.TopCenter).width(k.u * 360f).fillMaxHeight()) {
                     // The lead: the year, the big print, the why and the countdown.
-                    Text(year, style = k.chalk(70f), modifier = Modifier.at(k, 22f, 30f))
-                    Canvas(Modifier.at(k, 22f, 104f).size(k.u * 160f, k.u * 12f)) {
-                        chalkStroke(wobbly(listOf(Offset(0f, size.height * 0.7f), Offset(size.width, size.height * 0.3f)), k.px(2f), 11), k)
+                    Box(Modifier.at(k, 22f, 30f, id = "year")) {
+                        Text(year, style = k.chalk(70f))
+                        Canvas(Modifier.padding(top = k.u * 74f).size(k.u * 160f, k.u * 12f)) {
+                            chalkStroke(wobbly(listOf(Offset(0f, size.height * 0.7f), Offset(size.width, size.height * 0.3f)), k.px(2f), 11), k)
+                        }
                     }
-                    Text(Quotes[day.mod(Quotes.size)], style = k.chalk(18f, 0.8f, TextAlign.Center), modifier = Modifier.at(k, 196f, 44f, w = 146f, rot = -4f))
-                    Text(nameOf(lead).uppercase(), style = k.chalk(30f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.at(k, 26f, 122f, w = 300f))
-                    Print(lead, k, Modifier.at(k, 24f, 166f, rot = -1f).size(k.u * 312f, k.u * 208f).clickable(onClickLabel = "Edit the board", onClick = onEdit), thumb = false)
-                    Text(if (Dream.why.isBlank()) "WHY ARE YOU\nDOING THIS?" else "“${Dream.why}”", style = k.chalk(17f, if (Dream.why.isBlank()) 0.6f else 0.92f),
-                        maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.at(k, 26f, 392f, w = 186f).clickable(onClickLabel = "Edit my why") { why = true })
-                    Box(Modifier.at(k, 222f, 384f, rot = 3f).size(k.u * 116f, k.u * 84f).clickable(onClickLabel = "Set the semester start") { dating = true }
+                    if ("quote" !in hidden) Text(Quotes[day.mod(Quotes.size)], style = k.chalk(18f, 0.8f, TextAlign.Center), modifier = Modifier.at(k, 196f, 44f, w = 146f, rot = -4f, id = "quote"))
+                    Box(Modifier.at(k, 24f, 122f, rot = -1f, id = "lead").size(k.u * 312f, k.u * 252f)) {
+                        Text(nameOf(lead).uppercase(), style = k.chalk(30f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = k.u * 2f))
+                        Print(lead, k, Modifier.padding(top = k.u * 44f).fillMaxSize().clickable(onClickLabel = "Change the photos and places", onClick = onEdit), thumb = false)
+                    }
+                    if ("why" !in hidden) Text(if (Dream.why.isBlank()) "WHY ARE YOU\nDOING THIS?" else "“${Dream.why}”", style = k.chalk(17f, if (Dream.why.isBlank()) 0.6f else 0.92f),
+                        maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.at(k, 26f, 392f, w = 186f, id = "why").clickable(onClickLabel = "Edit my why") { why = true })
+                    if ("count" !in hidden) Box(Modifier.at(k, 222f, 384f, rot = 3f, id = "count").size(k.u * 116f, k.u * 84f).clickable(onClickLabel = "Set the semester start") { dating = true }
                         .drawBehind { chalkStroke(chalkLoop(Rect(Offset.Zero, size).deflate(k.px(3f)), 0.035f, 21), k) }, contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             when {
@@ -177,32 +209,35 @@ internal fun VisionBoard(t: Tracker, today: LocalDate, onDocs: () -> Unit, onEdi
                     // The rest of the board, two to a row, and an empty frame to add a photo.
                     prints.forEachIndexed { i, key ->
                         val right = i % 2 == 1
-                        val x = if (right) 192f else 22f
-                        val y = gridTop + i / 2 * 178f + if (right) 24f else 0f
-                        val rot = Tilts[i % Tilts.size]
-                        if (key == null) AddFrame(k, busy, Modifier.at(k, x, y + 30f, rot = rot).size(k.u * 146f, k.u * 104f).clickable(onClickLabel = "Add a photo", onClick = add))
-                        else {
-                            Text(nameOf(key).uppercase(), style = k.chalk(19f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.at(k, x + 2f, y, w = 150f, rot = rot / 2))
-                            Print(key, k, Modifier.at(k, x, y + 30f, rot = rot).size(k.u * 146f, k.u * 104f).clickable(onClickLabel = "Put ${nameOf(key)} at the top") { Dream.chooseLead(key) })
+                        Box(Modifier.at(k, if (right) 192f else 22f, gridTop + i / 2 * 178f + if (right) 24f else 0f, rot = Tilts[i % Tilts.size], id = "p:${key ?: "add"}")
+                            .size(k.u * 150f, k.u * 134f)) {
+                            val frame = Modifier.padding(top = k.u * 30f).size(k.u * 146f, k.u * 104f)
+                            if (key == null) AddFrame(k, busy, frame.clickable(onClickLabel = "Add a photo", onClick = add))
+                            else {
+                                Text(nameOf(key).uppercase(), style = k.chalk(19f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = k.u * 2f))
+                                Print(key, k, frame.clickable(onClickLabel = "Put ${nameOf(key)} at the top") { Dream.chooseLead(key) })
+                            }
                         }
                     }
                     // Places not on the board yet, in grey, three to a row.
-                    if (more.isNotEmpty()) Text("MORE PLACES", style = k.chalk(16f, 0.55f), modifier = Modifier.at(k, 22f, moreTop + 8f))
-                    more.forEachIndexed { i, d ->
-                        val x = 20f + i % 3 * 114f
-                        val y = moreTop + 44f + i / 3 * 118f
-                        Text(d.place.substringBefore(" · ").uppercase(), style = k.chalk(12.5f, 0.6f), maxLines = 1, softWrap = false, modifier = Modifier.at(k, x + 1f, y, w = 112f))
-                        Print("c:${d.code}", k, Modifier.at(k, x, y + 20f, rot = Tilts[(i + 3) % Tilts.size] * 0.7f).size(k.u * 94f, k.u * 66f)
-                            .clickable(onClickLabel = "Add ${d.country} to the board") { Dream.chooseCountries(chosen.map { it.code } + d.code) }, gray = true)
+                    if (more.isNotEmpty()) Box(Modifier.at(k, 20f, moreTop, id = "more").size(k.u * 330f, k.u * moreH)) {
+                        Text("MORE PLACES", style = k.chalk(16f, 0.55f), modifier = Modifier.padding(start = k.u * 2f, top = k.u * 8f))
+                        more.forEachIndexed { i, d ->
+                            val x = i % 3 * 114f
+                            val y = 44f + i / 3 * 118f
+                            Text(d.place.substringBefore(" · ").uppercase(), style = k.chalk(12.5f, 0.6f), maxLines = 1, softWrap = false, modifier = Modifier.at(k, x + 1f, y, w = 112f))
+                            Print("c:${d.code}", k, Modifier.at(k, x, y + 20f, rot = Tilts[(i + 3) % Tilts.size] * 0.7f).size(k.u * 94f, k.u * 66f)
+                                .clickable(onClickLabel = "Add ${d.country} to the board") { Dream.chooseCountries(chosen.map { it.code } + d.code) }, gray = true)
+                        }
                     }
 
                     // The paperwork, the applications sent, and the last word.
-                    Box(Modifier.at(k, 22f, s3 + 52f).size(k.u * 216f, k.u * 112f).clickable(onClickLabel = "Open documents", onClick = onDocs)) {
+                    if ("docs" !in hidden) Box(Modifier.at(k, 22f, s3 + 52f, id = "docs").size(k.u * 216f, k.u * 112f).clickable(onClickLabel = "Open documents", onClick = onDocs)) {
                         Text("DOCUMENTS", style = k.chalk(22f))
                         Canvas(Modifier.offset(y = k.u * 38f).size(k.u * 216f, k.u * 24f)) { tickBoxes(k, ticked, boxes) }
                         Text(if (docs == 0) "NOTHING ON THE LIST YET" else "$done OF $docs READY", style = k.chalk(15f, 0.75f), modifier = Modifier.offset(y = k.u * 74f))
                     }
-                    if (sent > 0) Box(Modifier.at(k, 250f, s3 + 44f, rot = -6f).size(k.u * 88f).drawBehind {
+                    if (sent > 0) Box(Modifier.at(k, 250f, s3 + 44f, rot = -6f, id = "sent").size(k.u * 88f).drawBehind {
                         chalkStroke(chalkLoop(Rect(Offset.Zero, size).deflate(k.px(3f)), 0.03f, 31), k)
                         chalkStroke(chalkLoop(Rect(Offset.Zero, size).deflate(k.px(9f)), 0.03f, 32), k, width = 1.2f, alpha = 0.6f)
                     }, contentAlignment = Alignment.Center) {
@@ -211,14 +246,20 @@ internal fun VisionBoard(t: Tracker, today: LocalDate, onDocs: () -> Unit, onEdi
                             Text("SENT", style = k.chalk(12f, 0.8f, TextAlign.Center))
                         }
                     }
-                    Text(Quotes[(day + 3).mod(Quotes.size)], style = k.chalk(30f, align = TextAlign.Center), maxLines = 2, modifier = Modifier.at(k, 20f, s3 + 196f, w = 320f))
-                    Box(Modifier.at(k, 105f, s3 + 300f).size(k.u * 150f, k.u * 44f).clickable(onClickLabel = "Edit the board", onClick = onEdit).drawBehind {
+                    if ("quote" !in hidden) Text(Quotes[(day + 3).mod(Quotes.size)], style = k.chalk(30f, align = TextAlign.Center), maxLines = 2,
+                        modifier = Modifier.at(k, 20f, s3 + 196f, w = 320f, id = "quote2"))
+                    Box(Modifier.at(k, 105f, s3 + 300f).size(k.u * 150f, k.u * 44f).clickable(onClickLabel = "Customise the board") { Board.customising = true }.drawBehind {
                         chalkStroke(wobbly(listOf(Offset.Zero, Offset(size.width, 0f), Offset(size.width, size.height), Offset(0f, size.height), Offset.Zero), k.px(1.5f), 41), k, width = 1.6f)
                     }, contentAlignment = Alignment.Center) {
-                        Text("EDIT BOARD", style = k.chalk(17f))
+                        Text("CUSTOMISE", style = k.chalk(17f))
                     }
-                    Text("Photos: Wikimedia Commons · Earth: NASA", style = MaterialTheme.typography.labelSmall, color = Chalk.copy(alpha = 0.45f), textAlign = TextAlign.Center,
+                    Text("Photos: Wikimedia Commons · Earth: NASA", style = MaterialTheme.typography.labelSmall, color = k.ink.copy(alpha = 0.45f), textAlign = TextAlign.Center,
                         modifier = Modifier.at(k, 20f, s3 + 368f, w = 320f))
+                    // The user's own writing, on top of everything.
+                    Board.notes.forEach { n ->
+                        Text(if (n.quote) n.text.uppercase() else n.text, style = if (n.quote) k.chalk(26f, align = TextAlign.Center) else k.chalk(17f),
+                            modifier = Modifier.at(k, n.x, n.y, w = if (n.quote) 300f else 220f, id = "n:${n.id}").clickable(onClickLabel = "Edit this note") { note = n })
+                    }
                 }
                 Canvas(Modifier.matchParentSize()) { lights(k, spots, light.map { it.value }) }
             }
@@ -232,11 +273,37 @@ internal fun ticks(done: Int, total: Int, max: Int = 8): Pair<Int, Int> {
     return (done * max / total).coerceIn(if (done > 0) 1 else 0, if (done < total) max - 1 else max) to max
 }
 
-private fun nameOf(key: String) = dest(key)?.place?.substringBefore(" · ") ?: captionOf(key)
+internal fun nameOf(key: String) = dest(key)?.place?.substringBefore(" · ") ?: captionOf(key)
 
-/** Puts a piece at ([x], [y]) in wall units, [w] wide if given, turned [rot] degrees. */
-private fun Modifier.at(k: Kit, x: Float, y: Float, w: Float? = null, rot: Float = 0f): Modifier =
-    offset(k.u * x, k.u * y).then(if (w != null) Modifier.width(k.u * w) else Modifier).graphicsLayer { rotationZ = rot }
+/**
+ * Puts a piece at ([x], [y]) in wall units, [w] wide if given, turned [rot] degrees. With an [id] it sits where the
+ * user moved it ([Board.moves]), read while laying out and drawing so a drag doesn't recompose the wall, and while
+ * arranging it follows the finger, with a dashed outline to show it can.
+ */
+private fun Modifier.at(k: Kit, x: Float, y: Float, w: Float? = null, rot: Float = 0f, id: String? = null): Modifier {
+    val width = if (w != null) Modifier.width(k.u * w) else Modifier
+    if (id == null) return offset(k.u * x, k.u * y).then(width).graphicsLayer { rotationZ = rot }
+    return offset { Board.move(id).let { m -> IntOffset(k.px(x + m.dx).roundToInt(), k.px(y + m.dy).roundToInt()) } }
+        .then(if (Board.arranging) Modifier.pointerInput(id, k.u) { arrange(id, k) } else Modifier)
+        .then(width)
+        .graphicsLayer { Board.move(id).let { m -> rotationZ = rot + m.rot; scaleX = m.scale; scaleY = m.scale } }
+        .then(if (Board.arranging) Modifier.drawWithContent {
+            drawContent()
+            drawRect(k.ink.copy(alpha = 0.6f), style = Stroke(k.px(1f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(k.px(5f), k.px(4f)))))
+        } else Modifier)
+}
+
+/** While arranging, a piece takes every touch on it (so nothing opens and the page doesn't scroll): one finger moves it, two resize and turn it. */
+private suspend fun PointerInputScope.arrange(id: String, k: Kit) = awaitEachGesture {
+    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).consume()
+    do {
+        val e = awaitPointerEvent(PointerEventPass.Initial)
+        val pan = e.calculatePan()
+        Board.nudge(id, pan.x / k.px(1f), pan.y / k.px(1f), e.calculateZoom(), e.calculateRotation())
+        e.changes.forEach { it.consume() }
+    } while (e.changes.any { it.pressed })
+    Board.save()
+}
 
 /** A photo print pinned to the wall. [thumb]: the small copy of a country photo; [gray]: a place not on the board yet. */
 @Composable
@@ -250,7 +317,7 @@ private fun Print(key: String, k: Kit, modifier: Modifier, thumb: Boolean = true
 /** An empty frame chalked on the wall: tap to add a photo. */
 @Composable
 private fun AddFrame(k: Kit, busy: Boolean, modifier: Modifier) = Box(modifier.drawBehind {
-    drawRect(Chalk.copy(alpha = 0.55f), style = Stroke(k.px(1.6f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(k.px(8f), k.px(6f)))))
+    drawRect(k.ink.copy(alpha = 0.55f), style = Stroke(k.px(1.6f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(k.px(8f), k.px(6f)))))
 }, contentAlignment = Alignment.Center) {
     Text(if (busy) "ADDING…" else "+\nADD A PHOTO", style = k.chalk(15f, 0.8f, TextAlign.Center))
 }
@@ -271,17 +338,44 @@ private fun DrawScope.tickBoxes(k: Kit, ticked: Int, boxes: Int) {
     }
 }
 
-/** Slate: a dark board with old chalk smudged across it and fine dust, shadowed under the ceiling. */
+/**
+ * The wall, shadowed under the ceiling. Slate: old chalk smudged across it and fine dust. Cork: dark and light grains.
+ * Concrete: stains, grit and the holes the formwork left. Brick: courses of bricks, no two quite the same.
+ */
 private fun DrawScope.wall(k: Kit) {
-    drawRect(Brush.verticalGradient(listOf(Slate, SlateLow)))
+    drawRect(Brush.verticalGradient(listOf(k.wall.top, k.wall.bottom)))
     val r = Random(5)
-    repeat(18) {
+    fun blots(n: Int, tone: Color, a: Float) = repeat(n) {
         val c = Offset(size.width * r.nextFloat(), size.height * r.nextFloat())
         val w = k.px(120f + 170f * r.nextFloat()); val h = w * (0.22f + 0.2f * r.nextFloat())
-        drawOval(Brush.radialGradient(listOf(Chalk.copy(alpha = 0.025f + 0.03f * r.nextFloat()), Color.Transparent), center = c, radius = w / 2), Offset(c.x - w / 2, c.y - h / 2), Size(w, h))
+        drawOval(Brush.radialGradient(listOf(tone.copy(alpha = a * (0.45f + r.nextFloat())), Color.Transparent), center = c, radius = w / 2), Offset(c.x - w / 2, c.y - h / 2), Size(w, h))
     }
-    val dust = (size.width * size.height / (k.px(9f) * k.px(9f))).toInt().coerceAtMost(2400) / 3
-    for (a in listOf(0.05f, 0.09f, 0.14f)) drawPoints(List(dust) { Offset(size.width * r.nextFloat(), size.height * r.nextFloat()) }, PointMode.Points, Chalk.copy(alpha = a), k.px(0.9f), StrokeCap.Round)
+    val n = (size.width * size.height / (k.px(9f) * k.px(9f))).toInt().coerceAtMost(2400) / 3
+    fun grain(tone: Color, alphas: List<Float>, dot: Float) =
+        alphas.forEach { a -> drawPoints(List(n) { Offset(size.width * r.nextFloat(), size.height * r.nextFloat()) }, PointMode.Points, tone.copy(alpha = a), k.px(dot), StrokeCap.Round) }
+    when (k.wall) {
+        Wall.Chalkboard -> { blots(18, Chalk, 0.04f); grain(Chalk, listOf(0.05f, 0.09f, 0.14f), 0.9f) }
+        Wall.Cork -> { grain(Color(0xFF3B2410), listOf(0.2f, 0.35f, 0.5f), 1.8f); grain(Color(0xFFF3D9AE), listOf(0.3f), 1.4f) }
+        Wall.Concrete -> {
+            blots(14, Color.Black, 0.12f); grain(Color.Black, listOf(0.12f, 0.2f, 0.3f), 1.2f); grain(Color.White, listOf(0.06f), 1f)
+            val gx = k.px(120f); val gy = k.px(100f)
+            var y = gy / 2
+            while (y < size.height) { var x = gx / 2; while (x < size.width) { drawCircle(Color.Black.copy(alpha = 0.4f), k.px(3.5f), Offset(x, y)); x += gx }; y += gy }
+        }
+        Wall.Brick -> {
+            val h = k.px(24f); val bw = k.px(62f); val mortar = Color.Black.copy(alpha = 0.4f)
+            var y = 0f; var row = 0
+            while (y < size.height) {
+                var x = if (row % 2 == 0) 0f else -bw / 2
+                while (x < size.width) {
+                    drawRect(Color.Black.copy(alpha = 0.16f * r.nextFloat()), Offset(x, y), Size(bw, h))
+                    drawLine(mortar, Offset(x, y), Offset(x, y + h), k.px(2f)); x += bw
+                }
+                drawLine(mortar, Offset(0f, y), Offset(size.width, y), k.px(2.2f)); y += h; row++
+            }
+            grain(Color.Black, listOf(0.15f, 0.25f), 1.1f)
+        }
+    }
     drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), endY = k.px(90f)), size = Size(size.width, k.px(90f)))
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), startY = size.height - k.px(50f), endY = size.height), Offset(0f, size.height - k.px(50f)))
 }
@@ -298,8 +392,9 @@ private fun DrawScope.lights(k: Kit, spots: List<Spot>, light: List<Float>) {
         val reach = minOf(if (i == 0) Float.MAX_VALUE else s.pool - s.top, if (i == spots.lastIndex) Float.MAX_VALUE else s.bottom - s.pool)
         val ry = k.px(reach) / 0.9f; val rx = k.px(240f); val cy = k.px(s.pool)
         withTransform({ clipRect(0f, k.px(s.top), size.width, k.px(s.bottom)); scale(rx / ry, 1f, Offset(cx, cy)) }) {
-            drawRect(Brush.radialGradient(0f to Color.Black.copy(alpha = DARK * (1f - l)), 0.5f to Color.Black.copy(alpha = DARK * (1f - 0.65f * l)),
-                0.9f to Color.Black.copy(alpha = DARK), center = Offset(cx, cy), radius = ry), Offset(cx - size.width * 20f, k.px(s.top)), Size(size.width * 40f, k.px(s.bottom - s.top)))
+            val dark = k.wall.dark
+            drawRect(Brush.radialGradient(0f to Color.Black.copy(alpha = dark * (1f - l)), 0.5f to Color.Black.copy(alpha = dark * (1f - 0.65f * l)),
+                0.9f to Color.Black.copy(alpha = dark), center = Offset(cx, cy), radius = ry), Offset(cx - size.width * 20f, k.px(s.top)), Size(size.width * 40f, k.px(s.bottom - s.top)))
         }
     }
     spots.forEachIndexed { i, s -> s.lamps.forEachIndexed { j, x -> beam(Offset(ox + k.px(x), k.px(s.top)), light[i], k, i * 7 + j) } }
@@ -361,8 +456,8 @@ private fun chalkLoop(box: Rect, amp: Float, seed: Int): Path {
     }
 }
 
-/** Chalk on slate: a soft stroke, and a fainter, finer one just beside it for the grain. */
+/** Chalk on slate (or marker on cork): a soft stroke, and a fainter, finer one just beside it for the grain. */
 private fun DrawScope.chalkStroke(p: Path, k: Kit, width: Float = 2f, alpha: Float = 0.85f) {
-    drawPath(p, Chalk.copy(alpha = alpha), style = Stroke(k.px(width), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    translate(k.px(0.7f), k.px(0.5f)) { drawPath(p, Chalk.copy(alpha = alpha * 0.3f), style = Stroke(k.px(width * 0.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+    drawPath(p, k.ink.copy(alpha = alpha), style = Stroke(k.px(width), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    translate(k.px(0.7f), k.px(0.5f)) { drawPath(p, k.ink.copy(alpha = alpha * 0.3f), style = Stroke(k.px(width * 0.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
 }

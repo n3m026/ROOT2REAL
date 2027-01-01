@@ -214,7 +214,7 @@ fun VisionScreen(modifier: Modifier, onClose: (() -> Unit)?) {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Color.White) }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     cards.getOrNull(pager.currentPage)?.let { c -> DropdownMenuItem(text = { Text("Change this dream") }, onClick = { menu = false; editing = c }) }
-                    if (Env.platform.hasWidget) DropdownMenuItem(text = { Text("Put on the home screen") }, onClick = { menu = false; Env.platform.pinWidget(board = true) })
+                    if (Env.platform.hasWidget) DropdownMenuItem(text = { Text("Put on the home screen") }, onClick = { menu = false; Env.platform.pinWidget(io.github.luffy016.roottoreal.Platform.Widget.Board) })
                     DropdownMenuItem(text = { Text("What's the app for?") }, onClick = { menu = false; modes = true })
                 }
             }

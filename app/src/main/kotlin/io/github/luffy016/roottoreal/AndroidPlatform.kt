@@ -27,9 +27,10 @@ class AndroidPlatform(private val ctx: Context) : Platform {
 
     override val hasWidget = true
     override fun refreshWidget() { TodayWidget.refresh(ctx); BoardWidget.refresh(ctx); HeatWidget.refresh(ctx) }
-    override fun pinWidget(board: Boolean) {
+    override fun pinWidget(widget: Platform.Widget) {
         val mgr = ctx.getSystemService(AppWidgetManager::class.java)
-        if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(ComponentName(ctx, if (board) BoardWidget::class.java else TodayWidget::class.java), null, null)
+        val cls = when (widget) { Platform.Widget.Swigo -> TodayWidget::class.java; Platform.Widget.Board -> BoardWidget::class.java; Platform.Widget.Days -> HeatWidget::class.java }
+        if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(ComponentName(ctx, cls), null, null)
     }
 
     override fun scheduleReminders() = Reminders.schedule(ctx)

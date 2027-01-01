@@ -285,7 +285,11 @@ fun ProgressScreen(repo: Repo, ui: TodayUi?, modifier: Modifier, onReport: () ->
             if (active > 0) {
                 Text("Last 12 months", style = MaterialTheme.typography.titleSmall, color = Gold, modifier = Modifier.padding(top = 24.dp))
                 io.github.luffy016.roottoreal.hooks.YearHeatmap(levels, today, Modifier.padding(top = 8.dp))
-                Text("$active active ${if (active == 1) "day" else "days"}", style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("$active active ${if (active == 1) "day" else "days"}", style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.weight(1f))
+                    if (io.github.luffy016.roottoreal.Env.platform.hasWidget)
+                        TextButton(onClick = { io.github.luffy016.roottoreal.Env.platform.pinWidget(io.github.luffy016.roottoreal.Platform.Widget.Days) }) { Label("Put on the home screen") }
+                }
             }
             // Streak records as on Hero: today counts once a quest is done, so "longest" never trails the live streak.
             ExpeditionChronicle(ui, days, attempts, ui.active.streakRecords(days, ui.mission.items.any { it.done }))

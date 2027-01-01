@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Panorama
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material3.Icon
@@ -38,13 +39,14 @@ object AppMode {
     const val ROADMAP = "roadmap"
     const val APPLY = "apply"
     const val BOTH = "both"
+    const val VISION = "vision"
     // Read once, on first use (the store needs the platform installed).
     private val state by lazy { mutableStateOf(store("ui").getString("mode", null)) }
 
     /** null until the user has chosen (or an existing install was set to both). */
     val mode: String? get() = state.value
-    val roadmap get() = mode != APPLY
-    val apply get() = mode != ROADMAP
+    val roadmap get() = mode == ROADMAP || mode == BOTH || mode == null
+    val apply get() = mode == APPLY || mode == BOTH || mode == null
 
     fun choose(m: String) { state.value = m; store("ui").edit().putString("mode", m).apply() }
 
@@ -52,8 +54,9 @@ object AppMode {
         Triple(ROADMAP, "Study roadmap", "Daily quests from your roadmap, played as a dungeon with SWIGO."),
         Triple(APPLY, "University applications", "Your shortlist, documents, deadlines and reminders."),
         Triple(BOTH, "Both", "The roadmap game, with applications one tap away."),
+        Triple(VISION, "Vision board", "Your dreams, one per screen: a photo, why it matters, the days to go."),
     )
-    internal fun icon(key: String): ImageVector = when (key) { ROADMAP -> Icons.Filled.Map; APPLY -> Icons.Filled.School; else -> Icons.Filled.Stars }
+    internal fun icon(key: String): ImageVector = when (key) { ROADMAP -> Icons.Filled.Map; APPLY -> Icons.Filled.School; VISION -> Icons.Filled.Panorama; else -> Icons.Filled.Stars }
 }
 
 /** First launch: pick what the app is for. */
@@ -68,7 +71,7 @@ fun ModeChooser() {
     }
 }
 
-/** The same three choices inside Settings. */
+/** The same choices inside Settings. */
 @Composable
 fun AppModePicker() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

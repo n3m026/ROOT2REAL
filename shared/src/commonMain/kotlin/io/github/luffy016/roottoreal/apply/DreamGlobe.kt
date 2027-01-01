@@ -334,7 +334,7 @@ internal fun GlobeHero(t: Tracker) {
 }
 
 @Composable
-private fun hudFont(weight: Int) = Font(Res.font.oxanium, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+internal fun hudFont(weight: Int) = Font(Res.font.oxanium, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
 
 /** Stars; coming out of warp they're streaks that shrink to points, and they drift outward as the camera closes in. */
 private fun DrawScope.starfield(c: Offset, warp: Float, closeness: Float) {

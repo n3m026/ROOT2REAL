@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Panorama
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Flag
@@ -94,6 +95,8 @@ class Launch {
     val apply: MutableState<Boolean> = mutableStateOf(false)
     /** The weekly report notification, or the Log tab. */
     val report: MutableState<Boolean> = mutableStateOf(false)
+    /** The vision board widget. */
+    val vision: MutableState<Boolean> = mutableStateOf(false)
 }
 
 /** The whole app, the same on Android, iOS and desktop. */
@@ -106,12 +109,14 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         var settings by rememberSaveable { mutableStateOf(false) }
         var journal by rememberSaveable { mutableStateOf(false) }
         var apply by rememberSaveable { mutableStateOf(false) }
+        var vision by rememberSaveable { mutableStateOf(false) }
         // SWIGO's tour: -1 = not showing; runs once after the first roadmap, replayable from Settings.
         val uiPrefs = remember { store("ui") }
         var tour by rememberSaveable { mutableStateOf(-1) }
         fun endTour() { tour = -1; uiPrefs.edit().putBoolean("tourDone", true).apply() }
         LaunchedEffect(launch.focus.value) { if (launch.focus.value) { focus = true; settings = false; launch.focus.value = false } }
         LaunchedEffect(launch.apply.value) { if (launch.apply.value) { apply = true; launch.apply.value = false } }
+        LaunchedEffect(launch.vision.value) { if (launch.vision.value) { vision = true; launch.vision.value = false } }
         LaunchedEffect(launch.quest.value) { if (launch.quest.value != null) { tab = Tab.Today; focus = false; settings = false } }
         val importState by vm.import.collectAsState()
         val reciteState by vm.recite.collectAsState()
@@ -150,9 +155,11 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             if (mode == null && loadedTop && (todayTop != null || trackerTop != null)) AppMode.choose(AppMode.BOTH)
         }
         if (mode == null) { if (loadedTop && todayTop == null && trackerTop == null) ModeChooser(); return@RtrTheme }
+        // The vision board is its own space: the whole app, or opened over the roadmap or the tracker.
+        if (mode == AppMode.VISION) { io.github.luffy016.roottoreal.vision.VisionScreen(Modifier.fillMaxSize(), onClose = null); return@RtrTheme }
         // Applications are their own space: the game's bars step aside while it's open, or it's the whole app.
-        if (mode == AppMode.APPLY) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize(), onClose = null)
-        else if (apply && AppMode.apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize()) { apply = false }
+        if (mode == AppMode.APPLY) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize(), onVision = { vision = true }, onClose = null)
+        else if (apply && AppMode.apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize(), onVision = { vision = true }) { apply = false }
         else Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
             if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -162,6 +169,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                     }
                 }, style = io.github.luffy016.roottoreal.ui.Numeral.copy(fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = 1.sp), color = Gold, modifier = Modifier.weight(1f))
                 if (AppMode.apply) IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
+                IconButton(onClick = { vision = true }) { Icon(Icons.Filled.Panorama, contentDescription = "Vision board") }
                 IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
                 IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             }
@@ -209,5 +217,6 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
             if (launch.report.value) today?.let { WeekReportSheet(vm.repo, it) { launch.report.value = false } }
             if (tour >= 0) SwigoTour(tour, m, onTab = { tab = it }, onStep = { tour = it }, onDone = ::endTour)
         }
+        if (vision) io.github.luffy016.roottoreal.vision.VisionScreen(Modifier.fillMaxSize()) { vision = false }
     }
 }

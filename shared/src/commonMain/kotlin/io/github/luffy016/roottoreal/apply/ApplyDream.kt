@@ -107,22 +107,15 @@ internal object Dream {
 
     fun chooseCountries(codes: List<String>) { countries = codes; p.edit().putString("countries", codes.joinToString(",")).apply(); Env.platform.refreshWidget() }
     fun chooseLead(key: String) { lead = key; p.edit().putString("lead", key).apply(); Env.platform.refreshWidget() }
-    fun chooseWhy(text: String) { why = text.trim(); p.edit().putString("why", why).apply(); Env.platform.refreshWidget() }
-    private fun saveOwn(list: List<OwnPhoto>) { own = list; p.edit().putString("own", json.encodeToString(ListSerializer(OwnPhoto.serializer()), list)).apply(); Env.platform.refreshWidget() }
 
-    /** Saves a picture (already shrunk) and puts it on the board; returns its id. */
-    fun addPhoto(bytes: ByteArray, caption: String): String {
+    /** Keeps a picture (already shrunk) in the app's private folder; returns its id. */
+    fun savePhoto(bytes: ByteArray): String {
         val id = "p" + io.github.luffy016.roottoreal.nowMs()
         FileSystem.SYSTEM.createDirectories(dir)
         FileSystem.SYSTEM.write(dir / "$id.jpg") { write(bytes) }
-        saveOwn(own + OwnPhoto(id, caption.trim()))
         return id
     }
-    /** Takes a picture off the board; its file stays until [forget], so Undo can bring it back. */
-    fun removePhoto(ph: OwnPhoto) { saveOwn(own - ph); if (lead == "o:${ph.id}") chooseLead("") }
-    fun restorePhoto(ph: OwnPhoto) { if (own.none { it.id == ph.id }) saveOwn(own + ph) }
-    /** Files of pictures no longer on the board (after the undo window) are deleted. */
-    fun forget(ph: OwnPhoto) { if (own.none { it.id == ph.id }) runCatching { FileSystem.SYSTEM.delete(dir / "${ph.id}.jpg") } }
+    fun deletePhoto(id: String) { runCatching { FileSystem.SYSTEM.delete(dir / "$id.jpg") } }
     fun bytes(id: String): ByteArray? = runCatching { FileSystem.SYSTEM.read(dir / "$id.jpg") { readByteArray() } }.getOrNull()
 }
 
@@ -148,20 +141,9 @@ internal fun leadKey(t: Tracker?): String = Dream.lead?.takeIf { k ->
     k.startsWith("c:") && Dream.chosen(t).any { "c:${it.code}" == k } || k.startsWith("o:") && Dream.own.any { "o:${it.id}" == k }
 } ?: "c:${Dream.chosen(t).first().code}"
 
-internal fun captionOf(key: String): String =
-    if (key.startsWith("o:")) Dream.own.firstOrNull { "o:${it.id}" == key }?.caption?.ifBlank { null } ?: "My dream"
-    else DESTINATIONS.firstOrNull { "c:${it.code}" == key }?.country.orEmpty()
-
-/**
- * Editing the dream board: the user's own "why", their countries and their own pictures (tap one to put it on the
- * postcard), and the photo credits.
- */
+/** The places the globe flies to (tap one to make it the destination), and the photo credits. */
 internal fun LazyListScope.dreamPage(t: Tracker) {
-    item { WhyCard() }
-    item { Text("Destinations", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
     item { Destinations(t) }
-    item { Text("My pictures", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
-    item { OwnPictures() }
     item {
         Text("Country photos: Wikimedia Commons. " + DESTINATIONS.filter { d -> Dream.chosen(t).any { it.code == d.code } }.joinToString(" · ") { "${it.place}: ${it.credit}" } +
             ". Earth: NASA Blue Marble (Reto Stöckli, NASA GSFC), public domain.",
@@ -170,34 +152,6 @@ internal fun LazyListScope.dreamPage(t: Tracker) {
 }
 
 internal fun dest(key: String) = DESTINATIONS.firstOrNull { "c:${it.code}" == key }
-
-/** The user's own reason, in their words, for the days it gets hard. */
-@Composable
-private fun WhyCard() {
-    var editing by remember { mutableStateOf(false) }
-    if (editing) WhyDialog { editing = false }
-    Tile(Modifier.fillMaxWidth().padding(top = 16.dp), radius = Radius.Medium, onClick = { editing = true }) {
-        Row {
-            Text("\u201C", style = Numeral.copy(fontSize = 48.sp, lineHeight = 48.sp), color = Gold)
-            Column(Modifier.weight(1f).padding(start = 8.dp, top = 8.dp)) {
-                Text(Dream.why.ifBlank { "Write down why you want this." }, style = MaterialTheme.typography.titleMedium,
-                    color = if (Dream.why.isBlank()) Muted else MaterialTheme.colorScheme.onSurface)
-                Text("My why", style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.padding(top = 8.dp))
-            }
-            Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = Muted, modifier = Modifier.size(16.dp))
-        }
-    }
-}
-
-/** Asks the user why they're doing this; saved on the phone only. */
-@Composable
-internal fun WhyDialog(onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(Dream.why) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Why are you doing this?") },
-        confirmButton = { TextButton(onClick = { Dream.chooseWhy(text); onDismiss() }) { Label("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Label("Cancel") } },
-        text = { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("For the days it gets hard. Only you see this.") }, minLines = 3) })
-}
 
 /** The countries on the board as photo cards; the last card adds more. */
 @Composable
@@ -255,56 +209,4 @@ private fun PhotoCard(key: String, name: String, selected: Boolean, width: Dp, o
             }
         }
     }
-}
-
-/** The user's own pictures (an offer letter, a campus, a street they want to walk): picked from the phone, kept on it. */
-@Composable
-private fun OwnPictures() {
-    val onUndo = LocalToast.current
-    PhotoAdder { busy, add ->
-        FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
-            Dream.own.forEach { ph ->
-                PhotoCard("o:${ph.id}", ph.caption, selected = Dream.lead == "o:${ph.id}", width = 104.dp, onClick = { Dream.chooseLead("o:${ph.id}") }, onRemove = {
-                    Dream.removePhoto(ph)
-                    onUndo("Picture removed", { Dream.restorePhoto(ph) }, { Dream.forget(ph) })
-                })
-            }
-            Tile(Modifier.width(104.dp).aspectRatio(0.75f), radius = Radius.Medium, onClick = add) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Filled.AddPhotoAlternate, null, tint = Gold)
-                        Text(if (busy) "Adding…" else "Add", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Picks a picture from the phone, shrinks it, asks for a caption and puts it on the board (as the postcard).
- * [content] gets whether a picture is being prepared and the action that opens the picker.
- */
-@Composable
-internal fun PhotoAdder(content: @Composable (busy: Boolean, add: () -> Unit) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<ByteArray?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val picker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
-        file ?: return@rememberFilePickerLauncher
-        scope.launch {
-            busy = true
-            // Phone photos are huge: shrink to at most 1600 px before keeping them.
-            pending = runCatching { FileKit.compressImage(file.readBytes(), quality = 82, maxWidth = 1600, maxHeight = 1600) }.getOrNull()
-            busy = false
-        }
-    }
-    pending?.let { bytes ->
-        var caption by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { pending = null }, title = { Text("Add to my board") },
-            confirmButton = { TextButton(onClick = { Dream.chooseLead("o:" + Dream.addPhoto(bytes, caption)); pending = null }) { Label("Add") } },
-            dismissButton = { TextButton(onClick = { pending = null }) { Label("Cancel") } },
-            text = { OutlinedTextField(caption, { caption = it }, Modifier.fillMaxWidth(), label = { Text("Caption (optional)") }, singleLine = true) })
-    }
-    content(busy) { if (!busy) picker.launch() }
 }

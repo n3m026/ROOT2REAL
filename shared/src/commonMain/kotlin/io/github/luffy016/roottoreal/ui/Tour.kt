@@ -80,8 +80,18 @@ private val STOPS get() = listOfNotNull(
     Stop(Tab.Progress, Res.drawable.swigo_idle, "Log keeps the honest numbers: how much of the plan you've finished and how well you remember it."),
     Stop(Tab.Today, Res.drawable.swigo_angry, if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Phone pulling you away? Tap Focus on Quests. F*CK//DISTRACTIONS walls off the apps you pick, kicks you out of Reels and Shorts if you want, and counts every distraction you dodge. I'll be watching!"
         else "Need to concentrate? Tap Focus on Quests for a focus timer. Put everything else away. I'll be watching!"),
+    Stop(Tab.Today, Res.drawable.swigo_shocked, "The Screen time card reads your phone's own usage numbers, right here on the phone. It puts your days before ROOT//TO//REAL next to now and counts the hours you win back. Days under your old average pay coins!")
+        .takeIf { io.github.luffy016.roottoreal.Env.platform.hasScreenTime },
     Stop(Tab.Today, Res.drawable.swigo_curious, (if (AppMode.apply) "Up top: the cap opens your university tracker, the picture your vision board, " else "Up top: the picture opens your vision board, ") +
-        "the pen your journal, and the gear Settings."),
+        "the pen your journal, and the gear Settings. Let me tell you about each."),
+    Stop(Tab.Today, Res.drawable.swigo_focused, "The cap is your university tracker: deadlines, portals, fees and every checklist in one place. Import your Excel, or bring any spreadsheet: copy our prompt into your own AI and paste its reply. The app itself uploads nothing.")
+        .takeIf { AppMode.apply },
+    Stop(Tab.Today, Res.drawable.swigo_proud, "In any checklist, tap the clip to keep the file itself: passport, transcripts, LOMs. Add a shared document once and every university that needs it has it. No more digging through folders!")
+        .takeIf { AppMode.apply },
+    Stop(Tab.Today, Res.drawable.swigo_shocked, "One warning, Boss! Vault files live only inside this app. Uninstall it or clear its data and they're gone, and backups don't carry them. Export the vault zip from Shared documents now and then, and keep your originals.")
+        .takeIf { AppMode.apply },
+    Stop(Tab.Today, Res.drawable.swigo_happy, "The picture is your vision board: the places and dreams you're working for, with a countdown to each. Open it when the grind feels pointless."),
+    Stop(Tab.Today, Res.drawable.swigo_idle, "The pen opens your journal: a few honest lines at the end of the day. The gear has Settings, your backups, and this tour if you want it again."),
     Stop(null, Res.drawable.swigo_pat, "Put me on your home screen! Pat my head, poke my tail and tick quests right from there. I react to everything you do.", widgetButton = true)
         .takeIf { io.github.luffy016.roottoreal.Env.platform.hasWidget },
     Stop(Tab.Today, Res.drawable.swigo_celebrating, "That's the tour! You can replay it any time from Settings. Yoshi, let's go, Boss!"),

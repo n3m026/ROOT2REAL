@@ -93,9 +93,11 @@ On first launch you choose what the app is for: the study roadmap, university ap
 2. **Fill it in:** replace the examples with your profile, documents and shortlisted universities, in Excel, Google Sheets or LibreOffice. Keep the sheet and column names; every column is explained in [TRACKER-SPEC.md](spec/admissions/TRACKER-SPEC.md).
 3. **Import it:** tap **Import workbook**. The app checks the file and lists anything it can't read. Changed your sheet later? **Update from Excel** merges it and keeps what you edited in the app.
 
+Your sheet has its own layout? Tap **Use any spreadsheet (with your AI)**. Copy the prompt the app gives you, paste it into any AI chat (ChatGPT, Gemini, Claude…) together with your spreadsheet, then copy the AI's reply and tap **Paste reply**. The reply goes through the same checks as a workbook, and anything the AI couldn't place is listed. The app itself uploads nothing: the AI only sees what you give it.
+
 No workbook? Tap **Start from scratch** and add universities with +.
 
-- **Import:** import your shortlist workbook ([template and format](spec/admissions/TRACKER-SPEC.md)).
+- **Import:** import your shortlist workbook ([template and format](spec/admissions/TRACKER-SPEC.md)), or any spreadsheet through your own AI chat and the prompt the app gives you.
 - **Documents:** a shared vault, where updating a document updates every university that uses it. Expiry warnings check documents against the semester start (the passport needs 12 more months).
 - **Universities:** a checklist per university, readiness %, and a status pipeline including fixes and interviews.
 - **Home:** overall progress, the next dates with a countdown, and shortcuts. The tracker has its own floating bar: Home, Universities, + (add an event, checklist or university), Checklists, Progress.

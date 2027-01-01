@@ -98,6 +98,29 @@ The app is offline, so every channel becomes a device notification. A **Share** 
 
 All of a day's reminders arrive as one notification at 09:00. The calendar can be exported as an `.ics` file for Google, Apple or Outlook calendars.
 
+## Any spreadsheet, through your AI
+
+A student's sheet rarely matches this template. The app can take any layout through the student's own AI chat, without itself sending anything anywhere:
+
+1. **Use any spreadsheet (with your AI)** shows the prompt and copies it (`TrackerAi.PROMPT` in `admissions/.../AiImport.kt`).
+2. The student attaches or pastes their spreadsheet in any AI chat, adds the prompt, and sends it.
+3. They copy the whole reply and tap **Paste reply**.
+
+The prompt asks for one JSON object:
+
+```json
+{ "rtr_tracker": 1,
+  "profile": { "student_name": "…", "target_intake": "Winter 2027", "semester_start_date": "2027-10-01" },
+  "universities": [ { "uni_id": "U01", "university_name": "…", "program_name": "…", "hard_deadline": "2027-05-31", "priority_tier": "Core", "channel": "uni-assist" } ],
+  "documents": [ { "doc_type_code": "PASSPORT", "doc_status": "READY" } ],
+  "checklist": [ { "uni_id": "U01", "doc_type_code": "PASSPORT", "mandatory": "YES" } ],
+  "events": [ { "event_id": "E01", "title": "…", "event_date": "2027-03-01" } ],
+  "skipped": [ { "university_name": "…", "reason": "no deadline in the sheet" } ],
+  "notes": [ "…" ] }
+```
+
+Keys are the column names of the sheets above, and values use the same codes. The reader finds the JSON anywhere in the pasted text (code fences, comments, trailing commas and curly quotes are fine), turns each list into its sheet, and runs the same validation as a workbook. Problems name the reply's own items ("universities #3"), "skipped" and "notes" come back as warnings, and the result merges exactly like a re-import. The AI is told to copy only what the sheet says and never invent a date.
+
 ## Re-importing and exporting
 
 - **Re-import:** the new workbook merges into the app's data by ID.

@@ -199,6 +199,9 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
     var commands by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<Pair<String, List<Issue>>?>(null) }
+    var ai by remember { mutableStateOf(false) } // "Use any spreadsheet": the prompt for the student's AI, then its reply
+    @Suppress("DEPRECATION") // LocalClipboardManager reads and writes plain text the same way on every platform
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var stage by rememberSaveable { mutableStateOf(0) }
     var listView by rememberSaveable { mutableStateOf(0) }
@@ -240,13 +243,12 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
         }
     }
 
-    val importer = rememberFilePickerLauncher(type = FileKitType.File(listOf("xlsx"))) { file ->
-        file ?: return@rememberFilePickerLauncher
+    // An Excel file or an AI's reply: read off the main thread (the placeholder keeps moving), then merged by ID.
+    fun land(read: suspend () -> io.github.luffy016.apply.ImportResult) {
         scope.launch {
             importing = true
             try {
-                // Parsing runs off the main thread, so the placeholder keeps moving.
-                val r = withContext(Dispatchers.Default) { TrackerImport.read(file.readBytes()) }
+                val r = withContext(Dispatchers.Default) { read() }
                 val fresh = r.tracker
                 report = if (fresh == null) "Nothing was imported" to r.issues else {
                     val old = TrackerStore.load()
@@ -256,6 +258,10 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
                 }
             } finally { importing = false }
         }
+    }
+    val importer = rememberFilePickerLauncher(type = FileKitType.File(listOf("xlsx"))) { file ->
+        file ?: return@rememberFilePickerLauncher
+        land { TrackerImport.read(file.readBytes()) }
     }
     val xlsxSaver = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { f ->
         val t = tracker ?: return@rememberFileSaverLauncher
@@ -271,6 +277,24 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
     }
     val shareToday = { t: Tracker -> Env.platform.share(t.remindersOn(today).joinToString("\n") { "• ${it.text}" }.ifEmpty { "No application reminders today." }) }
 
+    // Any layout of spreadsheet: the student's own AI converts it with our prompt; this app only reads the reply.
+    if (ai) {
+        var copied by remember { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { ai = false },
+            title = { Text("Use any spreadsheet") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("1. Copy our prompt.")
+                    OutlinedButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(io.github.luffy016.apply.TrackerAi.PROMPT)); copied = true },
+                        Modifier.fillMaxWidth()) { Label(if (copied) "Prompt copied" else "Copy the prompt") }
+                    Text("2. In any AI chat (ChatGPT, Gemini, Claude…), attach your spreadsheet or paste its cells, then paste the prompt and send.")
+                    Text("3. Copy the AI's whole reply and tap Paste reply. Dates and deadlines come only from your sheet; check them on the official pages.")
+                    Text("This app uploads nothing. The AI sees only what you give it.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+            },
+            confirmButton = { Button(onClick = { ai = false; val text = clipboard.getText()?.text.orEmpty(); land { io.github.luffy016.apply.TrackerAi.read(text) } }) { Label("Paste reply") } },
+            dismissButton = { TextButton(onClick = { ai = false }) { Label("Cancel") } })
+    }
     report?.let { (title, issues) ->
         AlertDialog(onDismissRequest = { report = null }, confirmButton = { TextButton(onClick = { report = null }) { Label("OK") } },
             title = { Text(title) },
@@ -353,6 +377,7 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
                 EmptyState(Modifier.padding(pad), "Track your university applications",
                     "Import your shortlist workbook (.xlsx), or start from scratch and add universities by hand. Everything is worked out on this device; nothing is uploaded.") {
                     Button(onClick = { importer.launch() }, Modifier.padding(top = 16.dp)) { Label("Import workbook") }
+                    OutlinedButton(onClick = { ai = true }) { Label("Use any spreadsheet (with your AI)") }
                     OutlinedButton(onClick = { templateSaver.launch("APPLICATION_TRACKER_TEMPLATE", "xlsx") }) { Label("Get the Excel template") }
                     TextButton(onClick = { TrackerStore.save(Tracker(schemaVersion = "1.1")) }) { Label("Start from scratch") }
                 }
@@ -372,7 +397,7 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
                                     push = ::push, pop = ::pop, onEdit = { editing = it }, onPlace = { place = it }, onNewList = { newList = MyList(t.newListId(), "") },
                                     onImport = { importer.launch() }, onExport = { xlsxSaver.launch("Germany_App_Tracker", "xlsx") },
                                     onIcs = { icsSaver.launch("application-deadlines", "ics") }, onShare = { shareToday(t) },
-                                    onTemplate = { templateSaver.launch("APPLICATION_TRACKER_TEMPLATE", "xlsx") })
+                                    onTemplate = { templateSaver.launch("APPLICATION_TRACKER_TEMPLATE", "xlsx") }, onAi = { ai = true })
                             }
                         }
                     }
@@ -388,7 +413,7 @@ fun ApplyScreen(modifier: Modifier, onVision: () -> Unit, onClose: (() -> Unit)?
 private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, query: String, onQuery: (String) -> Unit, stage: Int, onStage: (Int) -> Unit,
                  listView: Int, onListView: (Int) -> Unit, progressView: Int, onProgressView: (Int) -> Unit, push: (String) -> Unit, pop: () -> Unit,
                  onEdit: (CustomEvent) -> Unit, onPlace: (Place) -> Unit, onNewList: () -> Unit,
-                 onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit) {
+                 onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit, onAi: () -> Unit) {
     val list = Modifier.fillMaxSize().padding(pad)
     val home = key == Place.Home.name
     val edge = PaddingValues(start = 16.dp, end = 16.dp, top = if (home) 0.dp else 8.dp, bottom = 32.dp)
@@ -402,7 +427,7 @@ private fun Page(key: String, t: Tracker, today: LocalDate, pad: PaddingValues, 
             key == "cal" -> item { CalendarSection(t, today, onOpenUni = { push("uni:$it:0") }, onEdit = onEdit) }
             key == "docs" -> docsPage(t)
             key == "dream" -> dreamPage(t)
-            key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare, onTemplate = onTemplate)
+            key == "settings" -> settingsPage(t, onImport = onImport, onExport = onExport, onIcs = onIcs, onShare = onShare, onTemplate = onTemplate, onAi = onAi)
             key.startsWith("list:") -> t.lists.firstOrNull { it.id == key.removePrefix("list:") }?.let { l -> listPage(l, onDeleted = pop) }
             key == Place.Unis.name -> uniList(t, today, query, onQuery, stage, onStage) { push("uni:$it:0") }
             key == Place.Lists.name -> checklists(t, listView, onListView, onDocs = { push("docs") }, onUni = { push("uni:$it:2") }, onList = { push("list:$it") }, onNew = onNewList)

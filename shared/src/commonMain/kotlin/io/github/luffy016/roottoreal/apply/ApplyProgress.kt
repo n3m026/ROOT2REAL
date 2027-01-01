@@ -140,7 +140,7 @@ private fun Metric(modifier: Modifier, value: String, name: String) = Tile(modif
 private fun fmtNum(d: Double) = if (d % 1.0 == 0.0) d.toInt().toString() else ((d * 100).toInt() / 100.0).toString()
 
 /** The tracker's own settings: profile, reminders, look, data and what the app shows. No account: it all stays here. */
-internal fun LazyListScope.settingsPage(t: Tracker, onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit) {
+internal fun LazyListScope.settingsPage(t: Tracker, onImport: () -> Unit, onExport: () -> Unit, onIcs: () -> Unit, onShare: () -> Unit, onTemplate: () -> Unit, onAi: () -> Unit) {
     item { ProfileCard(t.profile) }
     item {
         Tile(Modifier.fillMaxWidth(), radius = Radius.Medium) {
@@ -161,6 +161,7 @@ internal fun LazyListScope.settingsPage(t: Tracker, onImport: () -> Unit, onExpo
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onImport, Modifier.fillMaxWidth()) { Label("Update from Excel") }
+            OutlinedButton(onClick = onAi, Modifier.fillMaxWidth()) { Label("Update from any spreadsheet (with your AI)") }
             TextButton(onClick = onTemplate, Modifier.fillMaxWidth()) { Label("Get the Excel template") }
             OutlinedButton(onClick = onExport, Modifier.fillMaxWidth()) { Label("Export Excel") }
             OutlinedButton(onClick = onIcs, Modifier.fillMaxWidth()) { Label("Add dates to your phone calendar (.ics)") }

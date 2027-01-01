@@ -73,12 +73,15 @@ private val STOPS get() = listOfNotNull(
     Stop(Tab.Today, Res.drawable.swigo_proud, "First, make this place yours. Pick the look that feels calm to you. Tap one to try it; you can change it any time in Settings.", lookPicker = true),
     Stop(Tab.Today, Res.drawable.swigo_curious, "This is Quests. Every day is one floor of the dungeon. When you've done a quest, tap its circle and you earn XP. Tap the quest itself to see what to do."),
     Stop(Tab.Today, Res.drawable.swigo_proud, "Do at least one quest a day to keep your streak alive. The flame stays grey until you do. Finish them all and the floor is cleared!"),
+    Stop(Tab.Today, Res.drawable.swigo_happy, "Every day you keep fills your week chest. Chests give coins, and the Shop turns coins into streak freezes, so one bad day doesn't break your streak."),
     Stop(Tab.Recite, Res.drawable.swigo_focused, "Training asks quick questions about what you've studied. The ones you miss come back sooner, so a few minutes a day is enough."),
     Stop(Tab.Championship, Res.drawable.swigo_celebrating, "Hero shows your level and rank. Open the Trophy Hall to collect achievements. More XP, higher rank. Sugoi, right?"),
     Stop(Tab.Roadmap, Res.drawable.swigo_shocked, "The Map! Each castle is one stage of your journey, guarded by a boss gate. Lose at a gate and we train for a week, then try again."),
     Stop(Tab.Progress, Res.drawable.swigo_idle, "Log keeps the honest numbers: how much of the plan you've finished and how well you remember it."),
-    Stop(Tab.Today, Res.drawable.swigo_angry, if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Phone distracting you? Tap 'Seal the gates' on Quests to start focus mode. It blocks the apps you pick. I'll be watching!"
-        else "Need to concentrate? Tap 'Seal the gates' on Quests for a focus session. Put everything else away. I'll be watching!"),
+    Stop(Tab.Today, Res.drawable.swigo_angry, if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Phone pulling you away? Tap Focus on Quests. F*CK//DISTRACTIONS walls off the apps you pick, kicks you out of Reels and Shorts if you want, and counts every distraction you dodge. I'll be watching!"
+        else "Need to concentrate? Tap Focus on Quests for a focus timer. Put everything else away. I'll be watching!"),
+    Stop(Tab.Today, Res.drawable.swigo_curious, (if (AppMode.apply) "Up top: the cap opens your university tracker, the picture your vision board, " else "Up top: the picture opens your vision board, ") +
+        "the pen your journal, and the gear Settings."),
     Stop(null, Res.drawable.swigo_pat, "Put me on your home screen! Pat my head, poke my tail and tick quests right from there. I react to everything you do.", widgetButton = true)
         .takeIf { io.github.luffy016.roottoreal.Env.platform.hasWidget },
     Stop(Tab.Today, Res.drawable.swigo_celebrating, "That's the tour! You can replay it any time from Settings. Yoshi, let's go, Boss!"),

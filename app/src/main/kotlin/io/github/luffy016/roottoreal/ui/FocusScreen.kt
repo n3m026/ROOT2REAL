@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -91,10 +92,12 @@ import io.github.luffy016.roottoreal.res.swigo_celebrating
 import io.github.luffy016.roottoreal.res.swigo_curious
 import io.github.luffy016.roottoreal.res.swigo_focused
 import io.github.luffy016.roottoreal.res.swigo_proud
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A mode is picked for what it costs to cheat, so the card says exactly that. */
 private class ModeInfo(val name: String, val tag: String, val text: String)
@@ -181,8 +184,10 @@ private fun Setup() {
 @Composable
 private fun Configure(onStart: (Int, FocusMode, Set<String>) -> Unit) {
     val ctx = LocalContext.current
-    val apps = remember { Focus.pickableApps(ctx) }
-    var chosen by remember { mutableStateOf(Focus.chosenApps(ctx).intersect(apps.map { it.first }.toSet())) }
+    // Reading every app's name takes a second or more on a full phone: done off the main thread, so the screen opens at once.
+    val apps by produceState<List<Pair<String, String>>?>(null) { value = withContext(Dispatchers.IO) { Focus.pickableApps(ctx) } }
+    var chosen by remember { mutableStateOf(Focus.chosenApps(ctx)) }
+    LaunchedEffect(apps) { apps?.let { a -> chosen = chosen.intersect(a.map { it.first }.toSet()) } } // drops apps uninstalled since
     var minutes by remember { mutableIntStateOf(50) }
     var mode by remember { mutableStateOf(FocusMode.NORMAL) }
     var picking by remember { mutableStateOf(chosen.isEmpty()) }
@@ -223,7 +228,9 @@ private fun Configure(onStart: (Int, FocusMode, Set<String>) -> Unit) {
             }
             Text("Phone, messages, settings and keyboards can't be blocked.", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(horizontal = 4.dp))
         }
-        if (picking) items(apps, key = { it.first }) { (pkg, label) ->
+        val list = apps
+        if (picking && list == null) item { Text("Loading your apps…", style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(4.dp)) }
+        if (picking && list != null) items(list, key = { it.first }) { (pkg, label) ->
             AppRow(pkg, label, pkg in chosen) { chosen = if (pkg in chosen) chosen - pkg else chosen + pkg; Focus.setChosenApps(ctx, chosen) }
         }
     }
@@ -334,10 +341,13 @@ private fun Ignite(minutes: Int, apps: Int, modifier: Modifier, onClick: () -> U
 @Composable
 private fun AppRow(pkg: String, label: String, checked: Boolean, onToggle: () -> Unit) {
     val ctx = LocalContext.current
-    val icon = remember(pkg) { runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+    val icon by produceState<ImageBitmap?>(null, pkg) { // off the main thread too, so scrolling the list doesn't stutter
+        value = withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+    }
     Row(Modifier.fillMaxWidth().clip(ContinuousShape(Radius.Small)).toggleable(checked, role = Role.Checkbox) { onToggle() }.padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(36.dp)) else Spacer(Modifier.size(36.dp))
+        val bmp = icon
+        if (bmp != null) Image(bmp, contentDescription = null, modifier = Modifier.size(36.dp)) else Spacer(Modifier.size(36.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = Ink, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
         Checkbox(checked = checked, onCheckedChange = null)
     }

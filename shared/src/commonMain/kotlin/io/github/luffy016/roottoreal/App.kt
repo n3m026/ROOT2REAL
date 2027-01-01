@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -122,15 +123,23 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         val uiPrefs = remember { store("ui") }
         var tour by rememberSaveable { mutableStateOf(-1) }
         fun endTour() { tour = -1; uiPrefs.edit().putBoolean("tourDone", true).apply() }
-        LaunchedEffect(launch.focus.value) { if (launch.focus.value) { focus = true; settings = false; launch.focus.value = false } }
+        // One screen at a time: a tab, a top-bar button or a notification closes whatever was open, so every tap lands.
+        // (Each of these screens returns early below, so one left open would hide the one just asked for.)
+        fun clear() {
+            if (focus || page != "") vm.refresh() // what happened there (focus XP, a sprint) shows on Quests
+            focus = false; settings = false; journal = false; page = ""
+        }
+        // Tapping the tab that's already open starts it fresh: closes the Trophy Hall, back to the top.
+        var reselect by remember { mutableStateOf(0) }
+        LaunchedEffect(launch.focus.value) { if (launch.focus.value) { clear(); focus = true; launch.focus.value = false } }
         LaunchedEffect(launch.apply.value) { if (launch.apply.value) { apply = true; launch.apply.value = false } }
         LaunchedEffect(launch.vision.value) { if (launch.vision.value) { vision = true; launch.vision.value = false } }
-        LaunchedEffect(launch.quest.value) { if (launch.quest.value != null) { tab = Tab.Today; focus = false; settings = false } }
-        LaunchedEffect(launch.sprint.value) { if (launch.sprint.value) { page = "sprint"; focus = false; settings = false; apply = false; launch.sprint.value = false } }
+        LaunchedEffect(launch.quest.value) { if (launch.quest.value != null) { tab = Tab.Today; clear() } }
+        LaunchedEffect(launch.sprint.value) { if (launch.sprint.value) { clear(); page = "sprint"; apply = false; launch.sprint.value = false } }
         LaunchedEffect(launch.wrapped.value) {
             if (launch.wrapped.value) {
                 val last = vm.today.value?.active?.today()?.let { it.minus(1, kotlinx.datetime.DateTimeUnit.MONTH) }
-                if (last != null) { wrappedAt = last.year * 12 + last.month.ordinal; page = "wrapped"; settings = false }
+                if (last != null) { wrappedAt = last.year * 12 + last.month.ordinal; clear(); page = "wrapped" }
                 launch.wrapped.value = false
             }
         }
@@ -187,11 +196,17 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                 }, style = io.github.luffy016.roottoreal.ui.Numeral.copy(fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = 1.sp), color = Gold, modifier = Modifier.weight(1f))
                 if (AppMode.apply) IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
                 IconButton(onClick = { vision = true }) { Icon(Icons.Filled.Panorama, contentDescription = "Vision board") }
-                IconButton(onClick = { journal = true; settings = false }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
-                IconButton(onClick = { settings = true; journal = false }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                IconButton(onClick = { clear(); journal = true }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
+                IconButton(onClick = { clear(); settings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             }
         }, bottomBar = {
-            io.github.luffy016.roottoreal.ui.FloatingBar(Tab.entries.map { it.icon to it.label }, tab.ordinal, onSelect = { tab = Tab.entries[it] })
+            io.github.luffy016.roottoreal.ui.FloatingBar(Tab.entries.map { it.icon to it.label }, tab.ordinal, onSelect = { i ->
+                val t = Tab.entries[i]
+                if (t == tab && !focus && !settings && !journal && page == "" && importState == ImportUi.Idle) reselect++
+                // An import lives on the Map tab; leaving for another tab drops it, as Back does.
+                if (importState != ImportUi.Idle && t != Tab.Roadmap) vm.cancelImport()
+                clear(); tab = t
+            })
         }) { pad ->
             val today by vm.today.collectAsState()
             val loaded by vm.loaded.collectAsState()
@@ -227,7 +242,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                     }
                 }
             }
-            LaunchedEffect(tour >= 0) { if (tour >= 0) { focus = false; settings = false } }
+            LaunchedEffect(tour >= 0) { if (tour >= 0) clear() }
             if (journal) return@Scaffold JournalScreen(vm.repo, today, m, onSave = vm::saveJournal) { journal = false }
             if (settings) return@Scaffold SettingsScreen(vm, today, m, onTour = { settings = false; tour = 0 }) { settings = false }
             AnimatedContent(
@@ -238,7 +253,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                         (fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -direction * it / 16 })
                 },
                 label = "tab transition",
-            ) { visibleTab ->
+            ) { visibleTab -> key(reselect) {
                 when (visibleTab) {
                     Tab.Today -> today?.let {
                         TodayScreen(it, vm.repo, m, vm::setState, vm::toggleCheck, onFocus = { focus = true },
@@ -252,7 +267,7 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
                     Tab.Progress -> ProgressScreen(vm.repo, today, m, onReport = { launch.report.value = true },
                         onWrapped = { y, mo -> wrappedAt = y * 12 + mo.ordinal; page = "wrapped" })
                 }
-            }
+            } }
             today?.let { GameOverlays(vm.repo, it) }
             io.github.luffy016.roottoreal.hooks.ChestOverlay(Modifier.padding(bottom = 72.dp))
             if (launch.report.value) today?.let { WeekReportSheet(vm.repo, it) { launch.report.value = false } }

@@ -92,10 +92,12 @@ flowchart LR
 
 | Threat | Mitigation |
 |---|---|
-| Disguised file types | MIME from the provider *and* magic-byte sniffing. Allow-list: JPEG, PNG, WebP, PDF, plain text |
-| Oversized files / storage exhaustion | 25 MiB per file, 2 GiB total by default. Storage-full errors handled |
-| Image decoder exploits | Platform decoders only, down-sampled thumbnails, no third-party image library |
-| Leakage via shared storage | Files are copied to app-private storage. Shared through a FileProvider scoped to the attachments directory, read-only and per-file |
+| Disguised file types | The document vault takes any type (students keep .docx LOMs), but the app never parses or previews a vault file: it only stores the bytes and hands them to the app the user chooses to open them with |
+| Path tricks in file names | Names are reduced to one safe segment (letters, digits, `._- ()`, at most 80 characters); each file also gets a random id prefix, so names never collide or escape the vault folder |
+| Oversized files / storage exhaustion | 25 MiB per file, checked before the file is read. Write errors are shown, not swallowed |
+| Image decoder exploits | Vision-board photos: platform decoders only, shrunk on import, no third-party image library |
+| Leakage via shared storage | Files are copied to app-private storage (`vault/`). Opening one grants the chosen app read access to that one file only (FileKit's non-exported FileProvider) |
+| Loss on uninstall | Vault files are not in JSON backups and go with the app. The vault card and SWIGO's tour say so and offer **Export vault (.zip)** |
 | Sensitive metadata (EXIF location) | Location metadata is stripped by default when a photo is imported (setting) |
 
 ### TB4 — Exported components and intents

@@ -67,3 +67,6 @@ internal object Zip {
         fun bytes() = buf.copyOf(size)
     }
 }
+
+/** A .zip of [entries] (path inside the zip to bytes), uncompressed, for exporting files out of the app. */
+fun zipOf(entries: List<Pair<String, ByteArray>>): ByteArray = Zip.write(entries)

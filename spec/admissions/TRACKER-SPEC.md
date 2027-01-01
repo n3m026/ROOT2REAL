@@ -129,3 +129,11 @@ Keys are the column names of the sheets above, and values use the same codes. Th
   - Rows missing from the new file are kept and reported, never silently deleted.
 - **Export:** writes the same format back, with the recomputed columns filled in as values.
 - **Backups:** the app's full backup includes the tracker.
+
+## Document vault
+
+- **Files, not just statuses:** any checklist item can keep files (up to 25 MB each, any type), stored in the app's private folder under `vault/`, with `vault/index.json` listing them.
+- **Linking:** a file on a shared document (`doc_id` from 2_Global_Docs_Bucket) shows in every university whose checklist reuses that document (`GLOBAL_REUSE`). A file on a university's own item (`UNI_CUSTOM`) belongs to that checklist row only.
+- **Not in the workbook or backups:** exports and JSON backups carry no file bytes. Re-imports keep vault files; a file whose document or row is gone stays in the vault and exports under `Other/`.
+- **Export vault (.zip):** every file, in folders `Shared documents/<document>/` and `<university>/<requirement>/`, uncompressed.
+- **Uninstalling or clearing the app's data deletes the vault.** The app says so on the Shared documents page and the first time a file is attached.

@@ -272,6 +272,7 @@ private fun LazyListScope.checklist(t: Tracker, u: Uni) {
     }
     if (items.isEmpty()) item { Text("No documents listed for this university.", color = Muted) }
     if (groups[1].orEmpty().isNotEmpty()) item { MarkAll(t, u, groups[1].orEmpty()) }
+    if (items.isNotEmpty()) item { Text("Files you attach stay only in this app. Export them all from Shared documents.", style = MaterialTheme.typography.bodySmall, color = Muted) }
 }
 
 @Composable
@@ -279,6 +280,8 @@ private fun CheckRow(t: Tracker, c: Check) {
     val status = t.status(c)
     val shared = c.source == "GLOBAL_REUSE" && t.doc(c.docId) != null
     fun set(s: String) = edit { if (shared) it.withDocStatus(c.docId, s) else it.withCheckStatus(c.id, s) }
+    val owner = if (shared) "doc:${c.docId}" else "chk:${c.id}"
+    Column {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TickCircle(status in Codes.COMPLETE, c.requirement) { set(if (status in Codes.COMPLETE) "IN_PROGRESS" else "READY") }
         Column(Modifier.weight(1f)) {
@@ -286,7 +289,10 @@ private fun CheckRow(t: Tracker, c: Check) {
             Text(listOfNotNull(if (c.mandatory == "YES") null else c.mandatory.lowercase(), if (shared) "shared with ${t.usedBy(c.docId)} universities" else null,
                 c.notes.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        AttachButton(owner, c.requirement)
         StatusPicker(status, if (shared) Codes.DOC else Codes.CUSTOM) { set(it) }
+    }
+    VaultFiles(owner)
     }
 }
 

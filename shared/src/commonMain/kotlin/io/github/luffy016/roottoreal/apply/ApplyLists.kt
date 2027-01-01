@@ -118,6 +118,7 @@ internal fun LazyListScope.docsPage(t: Tracker) {
             Text("  $ready / ${counted.size}", style = MaterialTheme.typography.titleSmall)
         }
     }
+    item { VaultNote(t) }
     val warnings = t.expiryWarnings()
     if (warnings.isNotEmpty()) item {
         Tile(Modifier.fillMaxWidth(), accent = Crimson, radius = Radius.Medium) {
@@ -139,6 +140,7 @@ internal fun LazyListScope.docsPage(t: Tracker) {
 @Composable
 private fun DocRow(t: Tracker, d: Doc) {
     val done = d.status in Codes.COMPLETE
+    Column {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TickCircle(done, d.name) { edit { it.withDocStatus(d.id, if (done) "IN_PROGRESS" else "READY") } }
         Column(Modifier.weight(1f)) {
@@ -147,7 +149,10 @@ private fun DocRow(t: Tracker, d: Doc) {
             Text(listOfNotNull(if (used > 0) "$used ${if (used == 1) "university" else "universities"}" else null, d.expiry?.let { "expires ${day(it)}" },
                 d.notes.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        AttachButton("doc:${d.id}", d.name)
         StatusPicker(d.status, Codes.DOC) { s -> edit { it.withDocStatus(d.id, s) } }
+    }
+    VaultFiles("doc:${d.id}")
     }
 }
 

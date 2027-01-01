@@ -7,7 +7,7 @@
 An offline app for Android, iPhone, Windows, macOS and Linux that turns any learning roadmap into a daily dungeon run,
 plus a one-file blueprint that lets any AI build that roadmap for you.
 
-`v0.9.0` · Android · iOS · Windows · macOS · Linux · offline · your data stays on your device · open source
+`v0.10.0` · Android · iOS · Windows · macOS · Linux · offline · your data stays on your device · open source
 
 </div>
 

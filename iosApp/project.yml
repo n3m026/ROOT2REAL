@@ -13,8 +13,8 @@ targets:
       path: iosApp/Info.plist
       properties:
         CFBundleDisplayName: ROOT2REAL
-        CFBundleShortVersionString: "0.9.0"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "0.10.0"
+        CFBundleVersion: "10"
         UILaunchScreen: {}
         UIFileSharingEnabled: true               # backups show in Files > On My iPhone > ROOT2REAL
         LSSupportsOpeningDocumentsInPlace: true

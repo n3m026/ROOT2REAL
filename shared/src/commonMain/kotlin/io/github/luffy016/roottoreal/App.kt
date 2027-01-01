@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
@@ -187,17 +188,22 @@ fun App(vm: AppViewModel, launch: Launch = remember { Launch() }) = CompositionL
         if (mode == AppMode.APPLY) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize(), onVision = { vision = true }, onClose = null)
         else if (apply && AppMode.apply) io.github.luffy016.roottoreal.apply.ApplyScreen(Modifier.fillMaxSize(), onVision = { vision = true }) { apply = false }
         else Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
-            if (!focus && !settings && !journal) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(androidx.compose.ui.text.buildAnnotatedString {
-                    listOf("ROOT", "TO", "REAL").forEachIndexed { i, w ->
-                        if (i > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = io.github.luffy016.roottoreal.ui.Muted.copy(alpha = 0.6f))) { append("//") }
-                        append(w)
-                    }
-                }, style = io.github.luffy016.roottoreal.ui.Numeral.copy(fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = 1.sp), color = Gold, modifier = Modifier.weight(1f))
-                if (AppMode.apply) IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
-                IconButton(onClick = { vision = true }) { Icon(Icons.Filled.Panorama, contentDescription = "Vision board") }
-                IconButton(onClick = { clear(); journal = true }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
-                IconButton(onClick = { clear(); settings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+            if (!focus && !settings && !journal) Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // One line always: on large text sizes the wordmark shrinks instead of breaking onto two lines.
+                    androidx.compose.foundation.text.BasicText(androidx.compose.ui.text.buildAnnotatedString {
+                        listOf("ROOT", "TO", "REAL").forEachIndexed { i, w ->
+                            if (i > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = io.github.luffy016.roottoreal.ui.Muted.copy(alpha = 0.6f))) { append("//") }
+                            append(w)
+                        }
+                    }, style = io.github.luffy016.roottoreal.ui.Numeral.copy(fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = 1.sp, color = Gold), maxLines = 1, softWrap = false,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp), modifier = Modifier.weight(1f))
+                    if (AppMode.apply) IconButton(onClick = { apply = true; journal = false; settings = false }) { Icon(Icons.Filled.School, contentDescription = "Applications") }
+                    IconButton(onClick = { vision = true }) { Icon(Icons.Filled.Panorama, contentDescription = "Vision board") }
+                    IconButton(onClick = { clear(); journal = true }) { Icon(Icons.Filled.EditNote, contentDescription = "Journal") }
+                    IconButton(onClick = { clear(); settings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                }
+                todayTop?.let { io.github.luffy016.roottoreal.ui.Hud(vm.repo, it, onLevel = { clear(); tab = Tab.Championship }, onCoins = { clear(); page = "shop" }) }
             }
         }, bottomBar = {
             io.github.luffy016.roottoreal.ui.FloatingBar(Tab.entries.map { it.icon to it.label }, tab.ordinal, onSelect = { i ->

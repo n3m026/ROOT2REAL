@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -204,15 +203,9 @@ fun TrophyHall(s: GameStats, modifier: Modifier, onClose: () -> Unit) {
 @Composable
 fun TrophyRow(s: GameStats, onOpen: () -> Unit) {
     val got = ACHIEVEMENTS.filter { it.unlocked(s) }
-    Card(Modifier.fillMaxWidth().padding(top = 16.dp).clickable(onClick = onOpen), shape = ContinuousShape(Radius.Medium), border = BorderStroke(1.dp, Border)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Trophy hall", style = MaterialTheme.typography.titleSmall, color = Gold)
-                Text("${got.size} of ${ACHIEVEMENTS.size} unlocked", style = MaterialTheme.typography.titleMedium)
-            }
-            got.takeLast(3).forEach { Box(Modifier.padding(start = 8.dp)) { Badge(it, s, 40) } }
-        }
-    }
+    HudRow("Trophy hall", note = "${got.size} of ${ACHIEVEMENTS.size} unlocked", icon = { RowIcon(Icons.Filled.EmojiEvents) },
+        trailing = { Row { got.takeLast(3).forEach { Box(Modifier.padding(start = 4.dp)) { Badge(it, s, 28) } } } },
+        onClick = onOpen, action = "Open the trophy hall")
 }
 
 /**

@@ -60,10 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -79,23 +76,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.luffy016.roottoreal.TodayUi
 import io.github.luffy016.roottoreal.data.Repo
-import io.github.luffy016.roottoreal.data.streakRecords
 import io.github.luffy016.roottoreal.data.record
 import io.github.luffy016.roottoreal.hooks.AutoplayBar
 import io.github.luffy016.roottoreal.hooks.Hooks
 import io.github.luffy016.roottoreal.hooks.MissYouCard
 import io.github.luffy016.roottoreal.hooks.PledgeCard
 import io.github.luffy016.roottoreal.hooks.RewardsTile
-import io.github.luffy016.roottoreal.hooks.dayLeft
-import io.github.luffy016.roottoreal.hooks.short
 import io.github.luffy016.rtr.plusDays
-import androidx.compose.material.icons.filled.HourglassBottom
 import kotlinx.coroutines.launch
 import io.github.luffy016.rtr.DayRecord
 import io.github.luffy016.rtr.DayResult
 import io.github.luffy016.rtr.DayStatus
 import io.github.luffy016.rtr.MissionItem
-import io.github.luffy016.rtr.Streaks
 import io.github.luffy016.rtr.TaskState
 import io.github.luffy016.rtr.Xp
 import kotlinx.coroutines.delay
@@ -112,21 +104,17 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     onShop: () -> Unit = {}, onSprint: () -> Unit = {}, onRestart: () -> Unit = {}, onScreenTime: () -> Unit = {}) {
     val m = ui.mission
     val total = ui.active.roadmap.roadmap!!.durationDays
-    // null until loaded: no "LV 1, 0 XP" flash while the records arrive.
-    val xpRows by repo.xpFlow().collectAsState(null)
+    // null until loaded: no empty flash while the records arrive.
     val dayRows by repo.daysFlow(ui.active.enrollment.id).collectAsState(null)
-    val xp = xpRows ?: return SkeletonList(modifier)
     val days = dayRows ?: return SkeletonList(modifier)
-    val xpTotal = xp.sumOf { it.amount }
     val doneToday = m.items.any { it.done }
     val hooks by Hooks.state.collectAsState()
-    // A day kept by 10 minutes of focus counts like a done quest for the streak.
-    val activeToday = doneToday || m.date.toString() in hooks.kept
-    val streak = Streaks.current(ui.active.streakRecords(days, doneToday), ui.active.settings.streak.freezes)
-    // What one quest today keeps: the streak so far, or the one a comeback day brings back.
-    val stake = if (activeToday) streak else (Streaks.current(ui.active.streakRecords(days, true), ui.active.settings.streak.freezes) - 1).coerceAtLeast(0)
+    // Level, streak and coins live in the HUD above every tab; here only what the streak needs for the cards below.
+    val sv = streakView(ui, days, hooks.kept)
+    val activeToday = sv.activeToday
+    val streak = sv.streak
+    val stake = sv.stake
     val (away, lastActive) = Hooks.away(days.map { it.record() }, hooks.kept)
-    val titles = ui.active.settings.scoring.levelTitles
 
     val floor = when (val s = m.status) {
         is DayStatus.Journey -> "Floor ${s.day} of $total"
@@ -146,7 +134,7 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     val status = when {
         counted.isEmpty() -> "Nothing required today"
         cleared -> "Floor cleared"
-        done == 0 -> "${counted.size} quests · about ${duration(left.sumOf { it.task.durationMinutes })}"
+        done == 0 -> "${counted.size} ${if (counted.size == 1) "quest" else "quests"} · about ${duration(left.sumOf { it.task.durationMinutes })}"
         else -> "${left.size} to go · about ${duration(left.sumOf { it.task.durationMinutes })}"
     }
     val attempt = (m.status as? DayStatus.Journey)?.attempt ?: 0
@@ -193,8 +181,13 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
     LazyColumn(Modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             val boss = m.dayType == "assessment"
-            val level = Xp.level(xpTotal)
             val tilt = remember { Tilt() }
+            // SWIGO lives in the hero now. Away for a day or more, or the floor cleared: her own cards below take over.
+            val missYou = !activeToday && away >= 1 && m.status is DayStatus.Journey
+            val showLine = !missYou && (!cleared || m.status is DayStatus.Paused)
+            var patted by remember { mutableStateOf(0) }
+            LaunchedEffect(patted) { if (patted > 0) { delay(1600); patted = 0 } }
+            val haptics = LocalHapticFeedback.current
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // The one loud thing: the floor number carved on glass over a soft light; today's quests are gems that light up.
                 Box(Modifier.fullBleed(16.dp).fillMaxWidth().entrance(0)) {
@@ -213,63 +206,37 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                                 } else Text(floor, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
                                 Text(friendlyDate(m.date), style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
-                            Column(Modifier.depth(tilt, 2f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                LevelBadge(level, 56)
-                                Text(rankFor(level, titles), style = MaterialTheme.typography.labelMedium, color = Gold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
-                            }
+                            // A tap gets a pat reaction for a moment; she reacts to the day, never on a timer.
+                            Box(Modifier.depth(tilt, 2f).clip(CircleShape).clickable(onClickLabel = "Pat SWIGO") {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); patted++
+                            }) { SwigoPortrait(if (patted > 0) Res.drawable.swigo_pat else beat.pose, 80.dp) }
                         }
                         Gems(counted.size, done, progress, boss, Modifier.padding(top = 16.dp).depth(tilt, 1f).semantics { contentDescription = "$done of ${counted.size} quests done" })
                         Text(status, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp), color = if (cleared) Emerald else Ink)
+                        if (showLine) Text(if (patted > 0) "Ehehe~ more pats! Then quests, okay?" else companionLine(beat, left.size, next?.task?.title),
+                            style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val lit = activeToday && streak > 0
-                    val shown = if (activeToday) streak else stake
-                    // After 20:00 with the streak unkept, the flame turns into an hourglass running out with the day.
-                    val hourglass = !activeToday && stake > 0 && now.hour >= 20 && m.status is DayStatus.Journey
-                    Tile(Modifier.weight(1f).fillMaxHeight().entrance(1), accent = if (lit) Ember.copy(alpha = 0.6f) else if (hourglass) Amber else null, radius = Radius.Medium) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // The flame grows with the streak: a week, a month, a hundred days.
-                            val flame = when { shown >= 100 -> 36; shown >= 30 -> 32; shown >= 7 -> 28; else -> 24 }.dp
-                            if (hourglass) Icon(Icons.Filled.HourglassBottom, contentDescription = null, tint = Amber, modifier = Modifier.size(24.dp))
-                            else Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = if (lit) Ember else Muted, modifier = Modifier.size(flame))
-                            CountingText(shown, Numeral.copy(fontSize = 28.sp), if (activeToday) Ink else Muted, modifier = Modifier.padding(start = 8.dp))
-                        }
-                        // Streak alive but nothing ticked yet today: it's at risk (and after a miss, it can come back today).
-                        Text(when {
-                            activeToday || stake == 0 -> "day streak"
-                            hourglass -> "${ui.active.dayLeft().short()} left"
-                            away == 1 -> "comes back today"
-                            else -> "streak at risk"
-                        }, style = MaterialTheme.typography.labelMedium, color = if (!activeToday && stake > 0) Amber else Muted)
-                    }
-                    Tile(Modifier.weight(1f).fillMaxHeight().entrance(2), radius = Radius.Medium, onClick = onFocus) {
-                        Icon(Icons.Filled.Shield, contentDescription = null, tint = Gold, modifier = Modifier.size(24.dp))
-                        Text("Focus", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                        Text(if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "blocks apps" else "study timer", style = MaterialTheme.typography.labelMedium, color = Muted)
-                    }
-                }
-                if (m.status !is DayStatus.NotStarted) RewardsTile(repo, ui.active, m, streak, activeToday, onShop, Modifier.entrance(3))
-                if (io.github.luffy016.roottoreal.Env.platform.hasScreenTime) io.github.luffy016.roottoreal.Env.platform.ScreenTimeCard(Modifier.entrance(3), onScreenTime)
-                if (m.status is DayStatus.Journey) PledgeCard(ui.active, Modifier.entrance(3))
-                dayNote?.let { Text(it, color = if (boss || attempt > 0) Crimson else Amber, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp).entrance(3)) }
+                dayNote?.let { Text(it, color = if (boss || attempt > 0) Crimson else Amber, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp).entrance(1)) }
                 m.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(horizontal = 4.dp)) }
-                // Camp mode: on a break, or about to be; otherwise a quiet way in.
-                pause?.let { p ->
-                    val resting = m.status is DayStatus.Paused
-                    Tile(Modifier.fillMaxWidth().entrance(3), radius = Radius.Medium) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SwigoPortrait(Res.drawable.swigo_sleepy, 56.dp, float = false)
-                            Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                Text(if (resting) "Resting at camp" else "Camp from ${friendlyDate(LocalDate.parse(p.startDate))}", style = MaterialTheme.typography.titleMedium)
-                                Text("Until ${friendlyDate(LocalDate.parse(p.endDate))} · streak safe", style = MaterialTheme.typography.bodySmall, color = Muted)
-                            }
-                        }
-                        TextButton(onClick = onBreakCamp) { Label(if (resting) "Break camp" else "Cancel camp") }
+                // Everything else is one list, a row each, not a box each: the hero above stays the loud thing.
+                Column(Modifier.fillMaxWidth().entrance(2)) {
+                    HudRow("Focus", note = if (io.github.luffy016.roottoreal.Env.platform.canBlockApps) "Block distracting apps and study" else "A timer for deep work",
+                        icon = { RowIcon(Icons.Filled.Shield) }, onClick = onFocus, action = "Start focus")
+                    if (m.status !is DayStatus.NotStarted) RewardsTile(repo, ui.active, m, streak, activeToday, onShop)
+                    if (io.github.luffy016.roottoreal.Env.platform.hasScreenTime) io.github.luffy016.roottoreal.Env.platform.ScreenTimeCard(Modifier, onScreenTime)
+                    if (m.status is DayStatus.Journey) PledgeCard(ui.active)
+                    // Camp mode: on a break, or about to be.
+                    pause?.let { p ->
+                        val resting = m.status is DayStatus.Paused
+                        HudRow(if (resting) "Resting at camp" else "Camp from ${friendlyDate(LocalDate.parse(p.startDate))}",
+                            note = "Until ${friendlyDate(LocalDate.parse(p.endDate))} · streak safe",
+                            icon = { SwigoPortrait(Res.drawable.swigo_sleepy, 32.dp, float = false) },
+                            trailing = { TextButton(onClick = onBreakCamp) { Label(if (resting) "Break camp" else "Cancel camp") } })
                     }
+                    // Applications: the next deadline stays in sight every day (only when a tracker is imported).
+                    if (AppMode.apply) io.github.luffy016.roottoreal.apply.NextApplicationTile(Modifier, onApply)
                 }
-                // Applications: the next deadline stays in sight every day (only when a tracker is imported).
-                if (AppMode.apply) io.github.luffy016.roottoreal.apply.NextApplicationTile(Modifier.entrance(3), onApply)
             }
         }
         item {
@@ -286,9 +253,8 @@ fun TodayScreen(ui: TodayUi, repo: Repo, modifier: Modifier, onState: (MissionIt
                     }
                 }
             }
-            // Away for a day or more: SWIGO misses you, with a one-tap way back. Otherwise his line for the day.
+            // Away for a day or more: SWIGO misses you, with a one-tap way back. (Otherwise her line is in the hero.)
             if (!activeToday && away >= 1 && m.status is DayStatus.Journey) MissYouCard(away, stake, lastActive, m.date, onSprint, onRestart)
-            else if (!cleared || m.status is DayStatus.Paused) Companion(beat, left.size, next?.task?.title)
             if (pause == null && m.status is DayStatus.Journey) TextButton(onClick = { camp = true }) { Label("Need a break? Make camp") }
             if (camp) CampDialog(canStartToday = !doneToday, maxDays = ui.active.settings.schedule.maxPauseDays, onDismiss = { camp = false }, onCamp = onCamp)
         }
@@ -475,21 +441,3 @@ private fun Details(item: MissionItem, checks: Set<String>, links: List<Pair<Str
     }
 }
 
-/** SWIGO's line about the day. She reacts to state, never on a timer; a tap gets a pat reaction for a moment. */
-@Composable
-private fun Companion(beat: Beat, left: Int, next: String?) {
-    var patted by remember { mutableStateOf(0) }
-    LaunchedEffect(patted) { if (patted > 0) { delay(1600); patted = 0 } }
-    val haptics = LocalHapticFeedback.current
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
-        .clickable(onClickLabel = "Pat SWIGO") { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); patted++ }) {
-        SwigoPortrait(if (patted > 0) Res.drawable.swigo_pat else beat.pose, 72.dp)
-        // Her line sits in a speech bubble pointing back at her.
-        Box(Modifier.padding(start = 8.dp).weight(1f), contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.size(16.dp).graphicsLayer { translationX = -6.dp.toPx(); rotationZ = 45f }.background(CardRaised, RoundedCornerShape(3.dp)))
-            Text(if (patted > 0) "Ehehe~ more pats! Then quests, okay?" else companionLine(beat, left, next),
-                style = MaterialTheme.typography.bodyMedium, color = Ink,
-                modifier = Modifier.fillMaxWidth().background(CardRaised, ContinuousShape(Radius.Medium)).padding(horizontal = 16.dp, vertical = 8.dp))
-        }
-    }
-}

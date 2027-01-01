@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,33 +97,24 @@ fun ScreenTimeCard(modifier: Modifier, onOpen: () -> Unit) {
             Glance(ScreenTime.day(ctx, LocalDate.now()).total, b, b?.let { ScreenTime.settle(ctx, it) })
         }
     }
-    Tile(modifier.fillMaxWidth(), radius = Radius.Medium, onClick = onOpen) {
-        if (!granted) Row(verticalAlignment = Alignment.CenterVertically) {
-            SwigoPortrait(Res.drawable.swigo_curious, 48.dp, float = false)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("Screen time", style = MaterialTheme.typography.titleSmall, color = Ink)
-                Text("See the hours you win back from your phone. Every day under your old average pays coins.",
-                    style = MaterialTheme.typography.bodySmall, color = Muted)
-            }
-            Text("Set up", style = MaterialTheme.typography.labelLarge, color = Gold)
-        } else {
-            val x = g
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Screen time today", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
-                Text(x?.today?.hm() ?: "…", style = Numeral.copy(fontSize = 24.sp, lineHeight = 30.sp), color = Ink)
-            }
-            val line = x?.line?.msPerDay
-            if (x != null && line != null && line > 0) {
-                Budget(x.today, line, Modifier.padding(top = 8.dp))
-                Text(if (x.today <= line) "${(line - x.today).hm()} left before your old average" else "${(x.today - line).hm()} over your old average",
-                    style = MaterialTheme.typography.bodySmall, color = if (x.today <= line) Emerald else Amber, modifier = Modifier.padding(top = 6.dp))
-            }
-            x?.paid?.let { (under, _) ->
-                Text("Yesterday: ${(under * 60_000).hm()} under. +${ScreenTime.UNDER_COINS} coins", style = MaterialTheme.typography.labelLarge,
-                    color = Gold, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
+    val icon = @Composable { RowIcon(Icons.Filled.PhoneAndroid) }
+    if (!granted) {
+        HudRow("Screen time", modifier, note = "See the hours you win back. Days under your old average pay coins.", icon = icon,
+            trailing = { Text("Set up", style = MaterialTheme.typography.labelLarge, color = Gold) }, onClick = onOpen, action = "Set up screen time")
+        return
     }
+    val x = g
+    val line = x?.line?.msPerDay
+    val paid = x?.paid
+    // One note: yesterday's pay the moment it lands, else today against the old average.
+    val (note, color) = when {
+        paid != null && (paid.second || line == null || line <= 0) -> "Yesterday: ${(paid.first * 60_000).hm()} under. +${ScreenTime.UNDER_COINS} coins" to Gold
+        x != null && line != null && line > 0 -> if (x.today <= line) "${(line - x.today).hm()} left before your old average" to Emerald
+            else "${(x.today - line).hm()} over your old average" to Amber
+        else -> null to Muted
+    }
+    HudRow("Screen time today", modifier, note = note, noteColor = color, icon = icon,
+        trailing = { Text(x?.today?.hm() ?: "…", style = MaterialTheme.typography.titleMedium, color = Ink) }, onClick = onOpen, action = "Open screen time")
 }
 
 /** Today as a bar that fills toward the old average; it turns amber past it. */

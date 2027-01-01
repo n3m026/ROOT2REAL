@@ -31,7 +31,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -65,7 +65,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,8 +75,6 @@ import io.github.luffy016.apply.EventType
 import io.github.luffy016.apply.daysBetween
 import io.github.luffy016.apply.events
 import io.github.luffy016.apply.remindersOn
-import io.github.luffy016.roottoreal.res.Res
-import io.github.luffy016.roottoreal.res.swigo_curious
 import io.github.luffy016.roottoreal.ui.Amber
 import io.github.luffy016.roottoreal.ui.Border
 import io.github.luffy016.roottoreal.ui.Crimson
@@ -86,8 +83,6 @@ import io.github.luffy016.roottoreal.ui.Gold
 import io.github.luffy016.roottoreal.ui.Ink
 import io.github.luffy016.roottoreal.ui.Muted
 import io.github.luffy016.roottoreal.ui.Radius
-import io.github.luffy016.roottoreal.ui.SwigoPortrait
-import io.github.luffy016.roottoreal.ui.Tile
 import io.github.luffy016.roottoreal.ui.friendlyDate
 import io.github.luffy016.rtr.today
 import kotlinx.datetime.LocalDate
@@ -280,16 +275,11 @@ fun NextApplicationTile(modifier: Modifier, onOpen: () -> Unit) {
         ?: t.events(today).firstOrNull { it.state != EventState.DONE } ?: return
     val d = daysBetween(today, next.date)
     val (ready, total) = next.uni?.let { t.readiness(it.id) } ?: (0 to 0)
-    Tile(modifier.fillMaxWidth(), radius = Radius.Medium, accent = if (d <= 3) Crimson else if (next.type == EventType.HARD_DEADLINE && d <= 14) Amber else null, onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SwigoPortrait(Res.drawable.swigo_curious, 44.dp, float = false)
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(next.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text((if (d < 0) "overdue, update it" else if (d == 0) "today" else if (d == 1) "tomorrow" else "in $d days") +
-                    if (total > 0) " · $ready/$total docs" else "", style = MaterialTheme.typography.bodySmall, color = if (d <= 3) Crimson else Muted)
-            }
-        }
-    }
+    val tint = if (d <= 3) Crimson else if (next.type == EventType.HARD_DEADLINE && d <= 14) Amber else Gold
+    io.github.luffy016.roottoreal.ui.HudRow(next.title, modifier,
+        note = (if (d < 0) "overdue, update it" else if (d == 0) "today" else if (d == 1) "tomorrow" else "in $d days") + if (total > 0) " · $ready/$total docs" else "",
+        noteColor = if (d <= 3) Crimson else Muted,
+        icon = { io.github.luffy016.roottoreal.ui.RowIcon(Icons.Filled.School, tint) }, onClick = onOpen, action = "Open applications")
 }
 
 /** One notification's worth: the title and lines for [day], or null when there's nothing to say. */

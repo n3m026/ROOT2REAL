@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.Toll
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -110,7 +108,7 @@ fun Duration.short(): String = inWholeMinutes.coerceAtLeast(0).let { m -> if (m 
 
 private val WOOD = Color(0xFF7A4A2A)
 private val EPIC = Color(0xFF6A46B8)
-private val METAL = Color(0xFFE9B949)
+internal val METAL = Color(0xFFE9B949)
 
 /** A treasure chest, drawn: the lid swings open with a glow. The week chest is purple. */
 @Composable
@@ -172,37 +170,23 @@ fun RewardsTile(repo: Repo, active: Active, missionKey: Any, streak: Int, active
     val bonus by produceState<Pair<Rewards.Bonus, Int>?>(null, missionKey, s.kept.size) { value = repo.bonus(active) }
     var now by remember { mutableLongStateOf(nowMs()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = nowMs() } }
-    Tile(modifier.fillMaxWidth(), radius = Radius.Medium) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Week chest", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Row(Modifier.clickable(role = Role.Button, onClickLabel = "Open the shop", onClick = onShop).padding(4.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "${s.coins} coins, ${s.freezes} streak freezes. Shop" },
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Toll, null, tint = METAL, modifier = Modifier.size(18.dp))
-                Text("${s.coins}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
-                if (s.freezes > 0) {
-                    Icon(Icons.Filled.AcUnit, null, tint = Color(0xFF8FD0FF), modifier = Modifier.padding(start = 8.dp).size(16.dp))
-                    Text("${s.freezes}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 2.dp))
-                }
-                Text("Shop", style = MaterialTheme.typography.labelLarge, color = Gold, modifier = Modifier.padding(start = 8.dp))
-            }
-        }
-        Row(Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { contentDescription = "$filled of 7 days toward the week chest" },
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(6) { i -> Box(Modifier.size(20.dp).background(if (i < filled) Ember else Border, CircleShape)) }
-            ChestIcon(open = filled >= 7, big = true, size = 32.dp)
-        }
-        bonus?.let { (b, n) ->
-            val done = n >= b.goal
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Bonus: ${b.title}", style = MaterialTheme.typography.bodySmall, color = if (done) Emerald else Ink, modifier = Modifier.weight(1f))
-                Text(if (done) "done" else (if (b.goal > 1) "$n/${b.goal} · " else "") + "ends in ${active.dayLeft().short()}",
-                    style = MaterialTheme.typography.labelMedium, color = if (done) Emerald else Muted)
-            }
-        }
-        if (s.doubleUntil > now) Text("Double XP: ${((s.doubleUntil - now) / 60_000).coerceAtLeast(1)} more minutes", style = MaterialTheme.typography.labelLarge,
-            color = Gold, modifier = Modifier.padding(top = 4.dp))
+    // One row: the chest and its seven days at the end; the note is the live thing (double XP, else today's bonus). Coins are in the HUD.
+    val double = s.doubleUntil > now
+    val b = bonus
+    val bonusDone = b != null && b.second >= b.first.goal
+    val note = when {
+        double -> "Double XP: ${((s.doubleUntil - now) / 60_000).coerceAtLeast(1)} more minutes"
+        b != null -> "Bonus: ${b.first.title} · " + if (bonusDone) "done" else (if (b.first.goal > 1) "${b.second}/${b.first.goal} · " else "") + "ends in ${active.dayLeft().short()}"
+        else -> "$filled of 7 days to the big chest"
     }
+    io.github.luffy016.roottoreal.ui.HudRow("Week chest", modifier, note = note, noteColor = if (double) Gold else if (bonusDone) Emerald else Muted,
+        icon = { ChestIcon(open = filled >= 7, big = true, size = 28.dp) },
+        trailing = {
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "$filled of 7 days toward the week chest" },
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(7) { i -> Box(Modifier.size(8.dp).background(if (i < filled) Ember else Border, CircleShape)) }
+            }
+        }, onClick = onShop, action = "Open the shop")
 }
 
 /** The signed pledge, small: shown again when you slip. */
@@ -272,14 +256,10 @@ fun PledgeCard(active: Active, modifier: Modifier = Modifier) {
     val s by Hooks.state.collectAsState()
     if (s.pledge != null || s.pledgeSkipped) return
     var signing by remember { mutableStateOf(false) }
-    Tile(modifier.fillMaxWidth(), accent = Gold.copy(alpha = 0.6f), radius = Radius.Medium) {
-        Text("Make it a promise", style = MaterialTheme.typography.titleMedium)
-        Text("Sign a short pledge with your finger. If you slip, SWIGO shows it to you again.", style = MaterialTheme.typography.bodySmall, color = Muted)
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { signing = true }) { Label("Sign my pledge") }
-            TextButton(onClick = { Hooks.update { it.copy(pledgeSkipped = true) } }) { Label("Not now") }
-        }
-    }
+    io.github.luffy016.roottoreal.ui.HudRow("Make it a promise", modifier, note = "Sign it. If you slip, SWIGO shows it to you.",
+        icon = { io.github.luffy016.roottoreal.ui.RowIcon(Icons.Filled.Draw) },
+        trailing = { TextButton(onClick = { Hooks.update { it.copy(pledgeSkipped = true) } }) { Label("Not now") } },
+        onClick = { signing = true }, action = "Sign my pledge")
     if (signing) PledgeDialog(defaultPledge(active), active.today()) { signing = false }
 }
 

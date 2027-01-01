@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.luffy016.rtr.Xp
 
 /** Generic rank ladder (subject-agnostic); a roadmap's own levelTitles win when present. */
@@ -83,7 +84,7 @@ fun LevelBadge(level: Int, size: Int = 56) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("LV", style = MaterialTheme.typography.labelSmall, color = Gold)
-            Text("$level", style = MaterialTheme.typography.titleLarge, color = Ink)
+            Text("$level", style = if (size >= 80) Numeral.copy(fontSize = (size / 3).sp, lineHeight = (size / 3 + 6).sp) else MaterialTheme.typography.titleLarge, color = Ink)
         }
     }
 }

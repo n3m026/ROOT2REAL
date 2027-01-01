@@ -93,16 +93,14 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Each opening of the tracker gets a new number, and the globe flies in once per number: on launch, on switching to
- * the tracker, and on coming back to the app after a while. Moving between the tracker's own tabs doesn't replay it.
+ * Each opening of the tracker gets a new number, and the globe flies in once per number: on launch and on switching
+ * to the tracker. Moving between the tracker's own tabs, scrolling, or leaving the app and coming back doesn't replay it.
  */
 internal object Intro {
     private var n = 0
     fun next() = ++n
     /** The number the globe last flew in for. */
     var played = 0
-    /** When the app last went to the background; 0 once that's been counted. */
-    var away = 0L
 }
 internal val LocalIntro = compositionLocalOf { 0 }
 

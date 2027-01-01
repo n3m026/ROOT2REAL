@@ -6,11 +6,13 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.luffy016.roottoreal.data.Repo
 import io.github.luffy016.roottoreal.data.RtrDb
+import io.github.luffy016.rtr.DayStatus
 import io.github.luffy016.rtr.LoadResult
 import io.github.luffy016.rtr.SourceFile
 import io.github.luffy016.rtr.TaskState
 import io.github.luffy016.rtr.Schedule
 import io.github.luffy016.rtr.now
+import io.github.luffy016.rtr.plusDays
 import io.github.luffy016.rtr.systemZone
 import kotlinx.datetime.LocalTime
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +56,13 @@ class DesktopDataTest {
         assertTrue(repo.xpFlow().first().sumOf { it.amount } > 0, "ticking a quest earns XP")
         assertTrue("\"versions\"" in repo.exportArchive(), "export includes the roadmap")
         assertTrue(File(repo.backupDb("test").toString()).length() > 0, "safety copy written")
+
+        // "Start again on a date" (Settings): day 1 moves to a later date, the old run is archived, nothing counts as missed.
+        repo.activate(a.enrollment.versionId, start.plusDays(4), 1)
+        val b = repo.active()!!
+        repo.catchUp(b)
+        assertTrue(b.enrollment.id != a.enrollment.id && b.plan.startDate == start.plusDays(4), "a new run starting on the picked date")
+        assertTrue(repo.mission(b).status is DayStatus.NotStarted, "waits for its start date")
         db.close()
         dir.deleteRecursively(); Unit
     }

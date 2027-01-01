@@ -20,6 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.material3.AlertDialog
+import kotlinx.datetime.LocalDate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,9 +76,26 @@ fun SettingsScreen(vm: AppViewModel, today: TodayUi?, modifier: Modifier, onTour
             ?: "No roadmap yet.")
         OutlinedButton(onClick = files.paste, Modifier.fillMaxWidth()) { Label("Paste roadmap from AI chat") }
         OutlinedButton(onClick = files.import, Modifier.fillMaxWidth()) { Label(if (today == null) "Choose roadmap file(s)" else "Add or update from file(s)") }
+        if (today != null) RestartOn(vm, today)
         HorizontalDivider()
         Text("ROOT//TO//REAL works offline and has no internet access. No accounts, no tracking. Your data never leaves this device.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Fell behind? Day 1 moves to a date you pick; the old run stays in the history. Asks before doing it. */
+@Composable
+private fun RestartOn(vm: AppViewModel, today: TodayUi) {
+    var picking by remember { mutableStateOf(false) }
+    var date by remember { mutableStateOf<LocalDate?>(null) }
+    OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Label("Start again on a date") }
+    if (picking) io.github.luffy016.roottoreal.apply.PickDate(today.active.today(), onDismiss = { picking = false }) { date = it }
+    date?.let { d ->
+        AlertDialog(onDismissRequest = { date = null },
+            title = { Text("Start again on ${friendlyDate(d)}?") },
+            text = { Text("Day 1 of ${today.active.roadmap.roadmap!!.title} moves to ${friendlyDate(d)} and today's progress starts fresh. This run stays in your history, and nothing before that date counts as missed.") },
+            confirmButton = { TextButton(onClick = { vm.restartOn(d); date = null }) { Label("Start again") } },
+            dismissButton = { TextButton(onClick = { date = null }) { Label("Cancel") } })
     }
 }
 

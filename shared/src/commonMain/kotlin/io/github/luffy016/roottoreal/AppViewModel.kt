@@ -82,6 +82,8 @@ class AppViewModel(val repo: Repo) : ViewModel() {
     fun saveJournal(text: String, feeling: Int) = act { a -> repo.saveJournal(a, a.today(), (repo.mission(a).status as? io.github.luffy016.rtr.DayStatus.Journey)?.day, text, feeling) }
     fun makeCamp(startTomorrow: Boolean, days: Int) = act { a -> repo.pause(a, a.today().plusDays(if (startTomorrow) 1 else 0), days) }
     fun breakCamp() = act { a -> repo.endPause(a, a.today()) }
+    /** Starts the same roadmap again with day 1 on [date]; the current run is archived with its history. */
+    fun restartOn(date: kotlinx.datetime.LocalDate) = act { a -> repo.activate(a.enrollment.versionId, date, 1) }
     fun backupNow() = viewModelScope.launch {
         _message.value = runCatching { val j = writes.withLock { repo.exportArchive() }; "Backup saved to " + withContext(Dispatchers.IO) { Env.platform.saveBackup(j) } + "." }
             .getOrElse { "Backup failed: ${it.message}" }

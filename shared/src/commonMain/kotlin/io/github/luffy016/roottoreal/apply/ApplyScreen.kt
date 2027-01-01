@@ -82,7 +82,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -170,8 +169,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 
 /** The four places on the tracker's own bar; the + in the middle adds things. */
 private enum class Place(val label: String, val icon: ImageVector) {
@@ -210,12 +207,8 @@ fun ApplyScreen(modifier: Modifier, onClose: (() -> Unit)?) {
     val snack = remember { SnackbarHostState() }
     val today = today()
     // A new number each time the tracker opens (or the app comes back after a minute away): the globe spins again.
-    var intro by remember { mutableIntStateOf(Intro.next()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { Intro.away = io.github.luffy016.roottoreal.nowMs() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (Intro.away > 0 && io.github.luffy016.roottoreal.nowMs() - Intro.away > 60_000) intro = Intro.next()
-        Intro.away = 0
-    }
+    // One intro per opening of the tracker; saved, so a rotation or coming back from another app doesn't replay it.
+    val intro = rememberSaveable { Intro.next() }
 
     // Pages: the page shrinks and slides with the back swipe, and closes when it's let go.
     PredictiveBackHandler(enabled = pages.isNotEmpty()) { progress ->

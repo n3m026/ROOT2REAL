@@ -20,7 +20,7 @@ The ten phases stay as written. Three adjustments reduce risk:
 | # | Change | Why |
 |---|---|---|
 | S1 | **Convert your real 186-day roadmap during Phase 2**, not only in Phase 9 | RTR 1.0 should be frozen only after it has represented the real thing. Finding a missing concept in Phase 9 would force a breaking spec change. Phase 9 remains the full execution test. |
-| S2 | **BLOCK//IT feasibility spike (2–3 days) inside Phase 1** | It's the riskiest unknown, and it decides distribution (D2) and mode semantics (D3) early. The spike code is thrown away. Phase 7 builds the real thing. |
+| S2 | **F\*CK//DISTRACTIONS feasibility spike (2–3 days) inside Phase 1** | It's the riskiest unknown, and it decides distribution (D2) and mode semantics (D3) early. The spike code is thrown away. Phase 7 builds the real thing. |
 | S3 | **Progress export/backup lands in Phase 3**, not Phase 10 | You'll want to use the app for your own roadmap as soon as Today and Recite work. Your data needs an escape hatch before that. |
 
 ## 3. Phases
@@ -28,7 +28,7 @@ The ten phases stay as written. Three adjustments reduce risk:
 | Phase | Scope | Exit criteria (in addition to the 11 §8 checklist) | Size |
 |---|---|---|---|
 | **0 — Specification** | PRD, SRS, architecture, RTR 1.0-draft, schema, flows, threat model, test strategy | Architecture approved. Decisions D1–D12 answered | — |
-| **1 — Foundation** | Repo, build-logic, CI, `:app` shell with 5 tabs and honest empty states, theme and design tokens, Room v1 skeleton with schema export, DataStore, `TimeSource`, diagnostic log. **S2: BLOCK//IT spike** | App builds and installs. CI green. Spike report in `docs/spikes/` | M |
+| **1 — Foundation** | Repo, build-logic, CI, `:app` shell with 5 tabs and honest empty states, theme and design tokens, Room v1 skeleton with schema export, DataStore, `TimeSource`, diagnostic log. **S2: F\*CK//DISTRACTIONS spike** | App builds and installs. CI green. Spike report in `docs/spikes/` | M |
 | **2 — RTR and importer** | `:engine:rtr` (reader, validators, merger, hasher, decoder, writer), conformance suite, import UI (picker → findings → preview → store), `rtr-cli validate`. **S1: real-roadmap conversion**, then the RTR 1.0 freeze | AC 1, 2. Your roadmap imports cleanly. Spec frozen as 1.0 | L |
 | **3 — Daily execution** | `:engine:schedule`, activation (incl. join mid-way), Today, Roadmap browser, task states/timers/checklists, carry-forward, backlog, pause, day closing and catch-up, milestones, deadlines. **S3: export/restore** | AC 3, 4, 16 (progress part). Scenario tests and fast simulation green | L |
 | **4 — Quiz and mastery** | `:engine:quiz`, all question types, Daily Recite, Topic Practice, Weak Questions, Speed Round, authored quizzes/assessments, SR, mastery, overrides | AC 5, 6, 7. Replay check green | L |
@@ -36,7 +36,7 @@ The ten phases stay as written. Three adjustments reduce risk:
 | **5 — Championship** | `:engine:scoring`, XP ledger, levels, scores, streaks and freezes, achievements, records, Championship tab, Progress dashboard with drill-downs | AC 8, 9 | M |
 | **6 — Notifications and widget** | Planner, AlarmScheduler, receivers, channels, quiet hours, cap, recovery. Glance small/medium widgets, refresher, day-start alarm | AC 10, 11 on the emulator matrix and ≥ 2 physical devices | M |
 | → **v0.2** | Daily loop complete | | |
-| **7 — BLOCK//IT** | Providers (accessibility; timer-only), controller, overlay, protected packages, modes, setup and consent flow, session lifecycle, logs. Full device matrix | AC 12, 13. Limitations documented | L |
+| **7 — F\*CK//DISTRACTIONS** | Providers (accessibility; timer-only), controller, overlay, protected packages, modes, setup and consent flow, session lifecycle, logs. Full device matrix | AC 12, 13. Limitations documented | L |
 | → **v0.3** | Focus available | | |
 | **8 — Journal and projects** | Templates (built-in + roadmap), entries, fields, attachments (photo picker, private storage, FileProvider), projects, links to tasks | JRN-* requirements | M |
 | **9 — Cyber roadmap integration** | Final conversion review with you. 186-day simulation, all profiles, on your file. Update scenario (v1.0.0 → revised). Fixes | AC 14, 15 | M |
@@ -60,7 +60,7 @@ flowchart LR
     P3 --> P6["Phase 6 notifications + widget"]
     P5 --> A02(["v0.2"])
     P6 --> A02
-    P1 --> P7["Phase 7 BLOCK//IT"]
+    P1 --> P7["Phase 7 F*CK//DISTRACTIONS"]
     P3 --> P7
     P7 --> A03(["v0.3"])
     P3 --> P8["Phase 8 journal"]

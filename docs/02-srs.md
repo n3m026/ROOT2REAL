@@ -114,7 +114,7 @@ Each requirement is atomic and testable. **MUST** requirements are needed for v1
 | CH-05 | Daily, weekly and monthly scores, streak (with freezes), and personal records MUST be computed from stored records and be recomputable. |
 | CH-06 | Achievements MUST unlock at most once per scope, with the unlock instant recorded. |
 
-### 2.8 Focus and BLOCK//IT (FOC)
+### 2.8 Focus and F\*CK//DISTRACTIONS (FOC)
 
 | Id | Requirement |
 |---|---|
@@ -272,7 +272,7 @@ No backend; no AI; offline; one developer plus AI assistance; minimal dependenci
 | 10 | Notifications work under supported conditions | NOT-01..08 | Device matrix, alarm/boot tests |
 | 11 | Widget shows real data | WID-01..05 | Glance tests, device matrix |
 | 12 | Focus session start → complete | FOC-01, FOC-05 | Instrumented + device test |
-| 13 | BLOCK//IT tested on devices, limits communicated | FOC-02..09 | Device matrix, documented limitations |
+| 13 | F\*CK//DISTRACTIONS tested on devices, limits communicated | FOC-02..09 | Device matrix, documented limitations |
 | 14 | Updates don't destroy progress | VER-01..05 | Versioning scenario tests, migration tests |
 | 15 | Original cyber roadmap imports and runs | IMP-*, DAY-*, Phase 9 | Converted file + 186-day simulation + owner usage |
 | 16 | Export roadmap and progress | EXP-01..03 | Round-trip tests (export → wipe → restore → equality) |

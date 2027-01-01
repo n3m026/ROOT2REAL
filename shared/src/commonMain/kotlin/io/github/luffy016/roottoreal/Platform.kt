@@ -49,9 +49,9 @@ interface Platform {
     fun onLookChanged(dark: Boolean) {}
     /** The OS "remove animations" setting. */
     val reducedMotion: Boolean get() = false
-    /** Whether BLOCK//IT can block other apps on this platform. */
+    /** Whether F*CK//DISTRACTIONS can block other apps on this platform. */
     val canBlockApps: Boolean get() = false
-    /** The focus screen: BLOCK//IT on Android, a plain focus timer elsewhere. */
+    /** The focus screen: F*CK//DISTRACTIONS on Android, a plain focus timer elsewhere. */
     @Composable fun FocusScreen(modifier: Modifier, onClose: () -> Unit)
 }
 

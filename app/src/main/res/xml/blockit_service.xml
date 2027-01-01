@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BLOCK//IT (BlockItService.kt, 08-block-it §4.2). Window content is on only to read which app is in front from the
+<!-- F*CK//DISTRACTIONS (BlockItService.kt, 08-block-it §4.2). Window content is on only to read which app is in front from the
      window list and, in Instagram and YouTube, whether the Reels or Shorts player is on screen (view ids, no text).
      Content and scroll events are added at run time only while a Reels or Shorts block is on. Not an accessibility tool. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"

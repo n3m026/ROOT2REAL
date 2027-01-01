@@ -136,7 +136,7 @@ flowchart LR
 | **Chests and coins** | A chest after each quest (coins, XP, a freeze, an outfit for SWIGO, a widget skin or a double-XP hour; a rare one at least every 7 chests), a big chest every 7 streak days, and a daily bonus quest that ends with the day. Coins buy freezes, outfits, widget skins and two extra looks |
 | **Pledge, share cards and Wrapped** | Sign a pledge with your finger on day 1; it comes back when you slip. Share a streak, a boss gate, a week or your Monthly Wrapped as a picture. The app never posts: you pick where it goes |
 | **Heatmap** | The last 12 months on the Log tab, the last 6 months as an Android widget |
-| **BLOCK//IT** | Focus sessions that block distracting apps (Normal, Strict and Iron modes). Block Instagram Reels and YouTube Shorts on their own, always on, while messages and normal videos keep working. Optional "Earn your scroll": the apps you chose ask for a quest first each day, with "Start 5 min" and "Open anyway" after 10 seconds (or no way around it in strict mode). Turning a block off takes 3 minutes; a notification or the shade can't lift the cover |
+| **F\*CK//DISTRACTIONS** | Focus sessions that block distracting apps (Normal, Strict and Iron modes). Block Instagram Reels and YouTube Shorts on their own, always on, while messages and normal videos keep working. Optional "Earn your scroll": the apps you chose ask for a quest first each day, with "Start 5 min" and "Open anyway" after 10 seconds (or no way around it in strict mode). Turning a block off takes 3 minutes; a notification or the shade can't lift the cover. Every stopped attempt counts as a dodge on the scoreboard, "Go home" on a cover pays 2 coins (3 times a day), and a finished session gets its own celebration |
 | **Looks** | Six themes (Graphite default) plus two from the shop, text size, reduced motion respected. Optional autoplay of the next quest |
 | **Your data** | Offline. Automatic weekly backup to Downloads, export and restore, roadmap updates that keep progress |
 
@@ -181,7 +181,7 @@ flowchart TB
       PF{{"Platform<br/>storage · reminders · backups"}}
     end
     engine --> shared
-    shared --> AND["Android<br/>widget · BLOCK//IT · alarms"]
+    shared --> AND["Android<br/>widget · F*CK//DISTRACTIONS · alarms"]
     shared --> IOS["iOS<br/>local notifications · Files app"]
     shared --> DSK["Windows / macOS / Linux<br/>tray reminders"]
 ```
@@ -203,7 +203,7 @@ Every push runs all of this in [GitHub Actions](.github/workflows/build.yml), in
 - **iOS:** Application Support, with backups in the Files app.
 - **Desktop:** the user data folder, with backups in Documents/ROOT2REAL.
 
-Design documents are in [docs/](docs/): the product requirements, architecture, database, engine flows, spaced repetition, scoring, BLOCK//IT, notifications and widget, threat model and testing.
+Design documents are in [docs/](docs/): the product requirements, architecture, database, engine flows, spaced repetition, scoring, F\*CK//DISTRACTIONS, notifications and widget, threat model and testing.
 
 ---
 

@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 enum class FocusMode { NORMAL, STRICT, IRON }
 
 /**
- * The short-video players BLOCK//IT can close while the rest of the app keeps working, found by their view ids.
+ * The short-video players F*CK//DISTRACTIONS can close while the rest of the app keeps working, found by their view ids.
  * Ids change with app updates, so each feed lists the current and older ones (from other open-source blockers'
  * dumps); an id that no longer exists matches nothing. Ids seen outside the players (YouTube's reel_time_bar) stay out.
  */
@@ -75,6 +75,36 @@ object Focus {
         val p = prefs(ctx)
         val id = p.getLong("id", 0); if (id == 0L) return null
         return ActiveFocus(id, FocusMode.valueOf(p.getString("mode", "NORMAL")!!), p.getLong("start", 0), p.getLong("end", 0), p.getStringSet("apps", emptySet())!!)
+    }
+
+    /** Counts one stopped distraction (a cover or a Reels/Shorts back-out) and returns today's count. */
+    fun dodge(ctx: Context): Int {
+        val p = prefs(ctx)
+        val n = dodgesToday(ctx) + 1
+        p.edit().putString("dodgeDay", java.time.LocalDate.now().toString()).putInt("dodgeToday", n).putInt("dodgeTotal", dodgesTotal(ctx) + 1).apply()
+        return n
+    }
+    fun dodgesToday(ctx: Context): Int = prefs(ctx).let { if (it.getString("dodgeDay", null) == java.time.LocalDate.now().toString()) it.getInt("dodgeToday", 0) else 0 }
+    fun dodgesTotal(ctx: Context): Int = prefs(ctx).getInt("dodgeTotal", 0)
+
+    /** "Go home" on a cover pays [OUT_COINS], [OUT_PAID_PER_DAY] times a day: backing out is rewarded but can't be farmed. */
+    const val OUT_COINS = 2
+    private const val OUT_PAID_PER_DAY = 3
+    fun outPays(ctx: Context): Boolean = prefs(ctx).let { it.getString("outDay", null) != java.time.LocalDate.now().toString() || it.getInt("outToday", 0) < OUT_PAID_PER_DAY }
+    fun goneHome(ctx: Context): Boolean {
+        if (!outPays(ctx)) return false
+        val p = prefs(ctx); val today = java.time.LocalDate.now().toString()
+        p.edit().putString("outDay", today).putInt("outToday", (if (p.getString("outDay", null) == today) p.getInt("outToday", 0) else 0) + 1).apply()
+        io.github.luffy016.roottoreal.hooks.Hooks.update { it.copy(coins = it.coins + OUT_COINS) }
+        return true
+    }
+
+    /** A completed session not celebrated yet: (id, minutes), taken once by the focus screen. */
+    fun takeWon(ctx: Context): Pair<Long, Int>? {
+        val p = prefs(ctx); val id = p.getLong("won", 0)
+        if (id == 0L) return null
+        p.edit().remove("won").apply()
+        return id to p.getInt("wonMin", 0)
     }
 
     fun chosenApps(ctx: Context): Set<String> = prefs(ctx).getStringSet("chosen", emptySet())!!
@@ -136,22 +166,28 @@ object Focus {
         val now = System.currentTimeMillis()
         val completed = now >= a.endAt
         if (!completed && reason == null) return
-        prefs(ctx).edit().remove("id").remove("coolStart").apply()
+        val minutes = ((a.endAt - a.startAt) / 60_000).toInt()
+        val e = prefs(ctx).edit().remove("id").remove("coolStart")
+        if (completed) e.putLong("won", a.id).putInt("wonMin", minutes) // the focus screen celebrates it once
+        e.apply()
         val repo = (ctx.applicationContext as RtrApp).repo
-        repo.endFocus(a.id, minOf(now, a.endAt), if (completed) "completed" else reason!!, ((a.endAt - a.startAt) / 60_000).toInt(), completed)
+        repo.endFocus(a.id, minOf(now, a.endAt), if (completed) "completed" else reason!!, minutes, completed)
         io.github.luffy016.roottoreal.TodayWidget.update(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.cancel(NOTIF_ONGOING)
         if (completed && nm.areNotificationsEnabled()) nm.notify(NOTIF_DONE, Notification.Builder(ctx, Reminders.CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Focus session complete")
-            .setContentText("${(a.endAt - a.startAt) / 60_000} minutes focused").setAutoCancel(true)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("$minutes min locked in")
+            .setContentText("Session complete. Tap for your recap.").setAutoCancel(true)
             .setContentIntent(openApp(ctx)).build())
         ctx.getSystemService(AlarmManager::class.java).cancel(endIntent(ctx))
     }
 
     private const val NOTIF_ONGOING = 10
     private const val NOTIF_DONE = 11
-    private fun openApp(ctx: Context) = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    /** Opens the focus screen (the running timer, or the win). Code 4: code 0 is the reminders' plain "open app". */
+    private fun openApp(ctx: Context) = PendingIntent.getActivity(ctx, 4, Intent(ctx, MainActivity::class.java).putExtra("focus", true)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), // delivered to a running app too, like the widget's intents
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun endIntent(ctx: Context) = PendingIntent.getBroadcast(ctx, 3, Intent(ctx, FocusEndReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** The end alarm only posts "complete"; blocking itself stops exactly at endAt in the service (08 §4.2). */
@@ -162,8 +198,8 @@ object Focus {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
         nm.notify(NOTIF_ONGOING, Notification.Builder(ctx, Reminders.CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("BLOCK//IT focus")
-            .setContentText("$apps app(s) blocked").setUsesChronometer(true).setChronometerCountDown(true).setWhen(end)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("F*CK//DISTRACTIONS · locked in")
+            .setContentText(if (apps == 1) "1 app blocked" else "$apps apps blocked").setUsesChronometer(true).setChronometerCountDown(true).setWhen(end)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(openApp(ctx)).build())
     }
 

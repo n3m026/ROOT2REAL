@@ -21,5 +21,5 @@ The architecture docs (03, 04) describe the full target design. The first implem
 ## Not implemented yet (shown honestly in the UI or listed here)
 
 - Sequential schedule mode (calendar mode only). Pause UI. Update rollback (a database safety copy is taken before every update instead).
-- Reminder kinds other than the daily mission; exact-alarm opt-in. journal, BLOCK//IT usage-access fallback and Do Not Disturb assist, milestones/achievements evaluation, timer/quiz/journal completion checks (confirmed manually, labelled as such), the Markdown renderer for RTR Text, quiz modes other than Daily Recite.
+- Reminder kinds other than the daily mission; exact-alarm opt-in. journal, F\*CK//DISTRACTIONS usage-access fallback and Do Not Disturb assist, milestones/achievements evaluation, timer/quiz/journal completion checks (confirmed manually, labelled as such), the Markdown renderer for RTR Text, quiz modes other than Daily Recite.
 - "Missed gate: repeat that stage for a week" (RTR has no construct for it yet).

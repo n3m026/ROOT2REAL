@@ -1,4 +1,4 @@
-# BLOCK//IT — Focus and App-Blocking Architecture
+# F\*CK//DISTRACTIONS — Focus and App-Blocking Architecture
 
 **Version:** 0.1 (Phase 0 draft) · **Platform facts verified:** 2026-11-28 (sources in §11) · Related: [02 SRS FOC-*](02-srs.md) · [10 Threat model](10-security-threat-model.md)
 
@@ -12,14 +12,14 @@
 - immediately cover a blocked app with a block screen and send the user home;
 - keep doing this through process death and reboots, for as long as the user leaves the service enabled.
 
-**It can't, and BLOCK//IT won't pretend to:**
+**It can't, and F\*CK//DISTRACTIONS won't pretend to:**
 
 - stop the user from turning the service off, force-stopping the app or uninstalling it. Google Play forbids preventing users from disabling or uninstalling apps or services through the Accessibility API, except for parental-control and enterprise-management apps. It would also be unsafe.
 - lock the whole phone, block system UI, settings, the dialer or emergency calls;
-- work while the user's **Advanced Protection Mode** is on. On Android 17, Advanced Protection revokes Accessibility access from apps that aren't real accessibility tools. BLOCK//IT isn't one, and must never claim to be;
+- work while the user's **Advanced Protection Mode** is on. On Android 17, Advanced Protection revokes Accessibility access from apps that aren't real accessibility tools. F\*CK//DISTRACTIONS isn't one, and must never claim to be;
 - read what you write or watch. It can see window content (needed for the Reels and Shorts blocks, §4.2), but it only uses the window list to tell which app is in front and, in Instagram and YouTube, looks for the Reels or Shorts player by view id. It reads no text and stores nothing it sees.
 
-**Therefore BLOCK//IT is a *commitment device*, not a cage.** The strength of each mode comes from friction, pre-commitment and honest consequences (session marked broken, no focus XP), not from making the phone unusable.
+**Therefore F\*CK//DISTRACTIONS is a *commitment device*, not a cage.** The strength of each mode comes from friction, pre-commitment and honest consequences (session marked broken, no focus XP), not from making the phone unusable.
 
 ## 2. Mechanisms evaluated
 
@@ -40,7 +40,7 @@ The modes differ in *how hard it is to get out*, never in *how much of the phone
 | Opening a blocked app | Block screen. "Open anyway" by holding 5 s, logged as a bypass. | Block screen. No bypass. | Block screen. No bypass. |
 | Ending the session early | Tap + confirm. | Confirm + choose a reason. The session earns no focus XP. | Only **Emergency exit**: a cooling-off screen (default 3 min, 1–10 configurable), then type a confirmation phrase. Logged. No focus XP. |
 | Changing the session while it runs | Anything. Shortening counts as ending early. | Add apps or extend only. | Locked until the end. |
-| Changing BLOCK//IT settings while it runs | Allowed. | Changes apply after the session. | Changes apply after the session. |
+| Changing F\*CK//DISTRACTIONS settings while it runs | Allowed. | Changes apply after the session. | Changes apply after the session. |
 | Turning the service off in system Settings | Always possible. Session recorded as *enforcement lost*. | Same. | Same, and the session is marked **Iron broken** in history. |
 | Uninstalling or force-stopping the app | Always possible. | Always possible. | Always possible. |
 | Phone, emergency calls, system UI, Settings | Never blocked. | Never blocked. | Never blocked. |
@@ -185,7 +185,7 @@ flowchart TD
     D -->|I agree| S["Open system Accessibility settings"]
     S --> C{"Toggle greyed out as restricted setting?"}
     C -->|yes| H["Guide: App info, menu, Allow restricted settings, then back"]
-    C -->|no| E["User enables BLOCK//IT service"]
+    C -->|no| E["User enables F*CK//DISTRACTIONS service"]
     H --> E
     E --> V["Return to app, verify the service is connected"]
     V -->|connected| R
@@ -195,11 +195,19 @@ flowchart TD
 
 **Draft disclosure text** (written to satisfy Google Play's disclosure rules even if the app is first distributed outside Play):
 
-> **BLOCK//IT needs Accessibility access**
-> While a focus session is running, BLOCK//IT uses Android's Accessibility service to see **which app** you open, so it can cover the apps you chose to block.
+> **F\*CK//DISTRACTIONS needs Accessibility access**
+> While a focus session is running, F\*CK//DISTRACTIONS uses Android's Accessibility service to see **which app** you open, so it can cover the apps you chose to block.
 > It only reads the app's name (for example `com.example.video`). It **doesn't** read what's on your screen, type or tap for you, or record anything outside focus sessions. Nothing leaves your phone: this app has no internet access.
 > You can turn it off any time in **Settings → Accessibility**.
 > **[ I agree, open settings ]  [ Not now ]**
+
+### 7.1 As built (v0.9): the reward loop
+
+- **Dodges.** Each cover shown and each Reels/Shorts back-out counts once per app per 30 s, in the `focus` preferences (today and all-time). The focus screen opens on that number; the cover shows "Dodge #N today".
+- **Going home pays.** "Go home" on a cover gives 2 coins, at most 3 times a day, so backing out is rewarded but can't be farmed.
+- **Session counter.** During a session, "distractions blocked" counts only `blocked` events; a Normal-mode hold-to-open is logged as `bypassed` and isn't counted.
+- **The win.** A session that reaches zero is celebrated once on the focus screen, also when the end alarm finished it in the background; the "complete" notification opens it.
+- **Quitting early** asks once ("Keep going" is the big button) and says what's lost: no focus XP, and the blocked apps open again.
 
 ## 8. Privacy commitments
 

@@ -146,7 +146,7 @@ data class XpEntity(
     val logicalDate: String,
 )
 
-/** One BLOCK//IT session (08-block-it §6). endReason: completed | ended_early | emergency_exit. */
+/** One F*CK//DISTRACTIONS session (08-block-it §6). endReason: completed | ended_early | emergency_exit. */
 @Serializable
 @Entity(tableName = "focus_session", indices = [Index("startedAt")])
 data class FocusSessionEntity(
@@ -239,8 +239,8 @@ interface RtrDao {
     @Query("SELECT * FROM focus_session WHERE id = :id") suspend fun focus(id: Long): FocusSessionEntity?
     @Query("UPDATE focus_session SET endedAt = :at, endReason = :reason WHERE id = :id AND endedAt IS NULL") suspend fun endFocus(id: Long, at: Long, reason: String): Int
     @Insert suspend fun insertBlock(b: BlockEventEntity)
-    @Query("SELECT COUNT(*) FROM block_event WHERE sessionId = :id") fun blockCount(id: Long): Flow<Int>
-    @Query("SELECT * FROM focus_session ORDER BY startedAt DESC LIMIT 20") fun recentFocus(): Flow<List<FocusSessionEntity>>
+    @Query("SELECT COUNT(*) FROM block_event WHERE sessionId = :id AND action = 'blocked'") fun blockCount(id: Long): Flow<Int>
+    @Query("SELECT COALESCE(SUM(plannedMin), 0) FROM focus_session WHERE logicalDate = :day AND endReason = 'completed'") fun focusMinutesOn(day: String): Flow<Int>
 
     // ---- export / restore: whole tables ----
     @Query("SELECT * FROM roadmap_version") suspend fun allVersions(): List<RoadmapVersionEntity>

@@ -36,7 +36,7 @@ Self-directed learners already have plans: course syllabi, AI-generated schedule
 | Forgiving by design | Missed days follow the roadmap's declared policy. Workload is capped, never doubled. |
 | Offline and owned | Works without a network. All data lives on the device and can be exported. |
 | Deterministic | Same roadmap + same history + same date = same result. No AI, no hidden randomness. |
-| Truthful platform claims | BLOCK//IT does only what Android allows, and says so. |
+| Truthful platform claims | F\*CK//DISTRACTIONS does only what Android allows, and says so. |
 
 ## 4. Users
 
@@ -84,7 +84,7 @@ flowchart LR
     C --> D["Today: mission for the current day"]
     D --> E["Work: tasks, timers, labs, journal"]
     D --> F["Daily Recite"]
-    D --> G["BLOCK//IT focus session"]
+    D --> G["F*CK//DISTRACTIONS focus session"]
     E --> H["Day closes: carry-forward rules, streak, score"]
     F --> H
     G --> H
@@ -144,7 +144,7 @@ Priorities: **MVP** = required for v1.0 (the acceptance criteria). **v1.x** = pl
 | Built-in achievements + roadmap achievements | MVP |
 | Online leaderboards | Later (optional online version) |
 
-### 8.5 BLOCK//IT
+### 8.5 F\*CK//DISTRACTIONS
 
 | Feature | Priority |
 |---|---|
@@ -186,7 +186,7 @@ Priorities: **MVP** = required for v1.0 (the acceptance criteria). **v1.x** = pl
 ## 9. Information architecture
 
 **Bottom navigation (5):** Today · Recite · Championship · Roadmap · Progress.
-**Secondary:** Focus (BLOCK//IT, reachable from Today and from any task) · Journal (from Today, Roadmap and tasks) · Import/Export (from Roadmap and Settings) · Settings (from the top bar).
+**Secondary:** Focus (F\*CK//DISTRACTIONS, reachable from Today and from any task) · Journal (from Today, Roadmap and tasks) · Import/Export (from Roadmap and Settings) · Settings (from the top bar).
 
 ```text
 ┌──────────────────────────────────────┐
@@ -237,12 +237,12 @@ The app collects no analytics (privacy rule), so success is measured in ways tha
 
 ## 13. Release criteria (v1.0)
 
-v1.0 ships only when all 17 acceptance criteria of the master brief pass, each traced to requirements and tests in [02-srs.md](02-srs.md) §6. BLOCK//IT is tested on real devices, with limitations documented.
+v1.0 ships only when all 17 acceptance criteria of the master brief pass, each traced to requirements and tests in [02-srs.md](02-srs.md) §6. F\*CK//DISTRACTIONS is tested on real devices, with limitations documented.
 
 ## 14. Assumptions and dependencies
 
 - The owner supplies the original 186-day roadmap (format: any) before RTR 1.0 is frozen.
-- At least two physical Android devices from different manufacturers are available for BLOCK//IT, notification and widget testing (one should be Samsung or Xiaomi, as their battery management is the strictest).
+- At least two physical Android devices from different manufacturers are available for F\*CK//DISTRACTIONS, notification and widget testing (one should be Samsung or Xiaomi, as their battery management is the strictest).
 - Fonts and icons are open-licensed.
 
 ## 15. Open questions

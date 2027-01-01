@@ -25,7 +25,7 @@ flowchart TB
         C["Championship"]
         RM["Roadmap + Import/Export"]
         P["Progress"]
-        F["Focus / BLOCK//IT"]
+        F["Focus / F*CK//DISTRACTIONS"]
         J["Journal"]
         S["Settings"]
     end

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">ROOT//TO//REAL</string>
-    <string name="blockit_service_label">BLOCK//IT</string>
-    <string name="blockit_service_description">BLOCK//IT covers the apps you chose during a focus session or with Earn your scroll on, and sends you back out of Reels and Shorts if you block them. Android lets it see what is on screen. It only uses that to tell which app is in front and, in Instagram and YouTube, whether the Reels or Shorts player is open. It reads no text, keeps nothing, and nothing leaves your phone.</string>
+    <string name="blockit_service_label">F*CK//DISTRACTIONS</string>
+    <string name="blockit_service_description">F*CK//DISTRACTIONS covers the apps you chose during a focus session or with Earn your scroll on, and sends you back out of Reels and Shorts if you block them. Android lets it see what is on screen. It only uses that to tell which app is in front and, in Instagram and YouTube, whether the Reels or Shorts player is open. It reads no text, keeps nothing, and nothing leaves your phone.</string>
     <string name="board_widget_name">Vision board</string>
     <string name="board_widget_description">Your dream place and the days until you go</string>
     <string name="heat_widget_name">Your days</string>

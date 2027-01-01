@@ -98,7 +98,7 @@ class Launch {
     val report: MutableState<Boolean> = mutableStateOf(false)
     /** The vision board widget. */
     val vision: MutableState<Boolean> = mutableStateOf(false)
-    /** "Start 5 min" on a reminder or the BLOCK//IT gate: a 5-minute sprint on the next quest. */
+    /** "Start 5 min" on a reminder or the F*CK//DISTRACTIONS gate: a 5-minute sprint on the next quest. */
     val sprint: MutableState<Boolean> = mutableStateOf(false)
     /** The Monthly Wrapped notification. */
     val wrapped: MutableState<Boolean> = mutableStateOf(false)

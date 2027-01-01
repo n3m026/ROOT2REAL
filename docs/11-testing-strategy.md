@@ -27,7 +27,7 @@
 | Compose UI | Import → preview → activate; Today complete/undo; Recite each question type; Focus setup; Settings | Compose UI test (instrumented) | Nightly; before release |
 | Widget | Snapshot mapping (unit); rendering per size; tap targets | Glance testing utilities + instrumented | Nightly |
 | Notifications / alarms | Planner (unit); receiver flows; reboot and time-zone recovery | JVM + instrumented (`adb` time/zone changes on emulator) | Nightly |
-| BLOCK//IT | Provider logic (unit); service + overlay on devices | JVM + **manual device matrix** (§6) | Phase 7, before each release |
+| F\*CK//DISTRACTIONS | Provider logic (unit); service + overlay on devices | JVM + **manual device matrix** (§6) | Phase 7, before each release |
 | Performance | Startup, Today load, import, recite latency (SRS §4.1) | Macrobenchmark + baseline profile on a physical device | Before release |
 | Accessibility | Semantics checks, 200 % font, TalkBack script, contrast | Compose semantics assertions + manual checklist | Before release |
 | Security | Hostile fixtures (TB1/TB2), manifest assertions, PendingIntent lint | JUnit + lint + a manifest test | Every PR |
@@ -94,7 +94,7 @@ Scenarios double as executable documentation of the policies in RTR §6.4 and §
 | Older device | 10–12 | Lower bound behaviour, Doze differences |
 | Emulators | 26, 30, 34, 36, 37 | API boundaries for CI |
 
-Each release runs a written checklist per device: notifications at time/after reboot/after time-zone change, widget refresh at the day boundary, BLOCK//IT detection and overlay over 50 switches, survival after reboot and app update, Advanced Protection behaviour (where available), restricted-settings flow for sideloaded installs. Results are kept in `docs/testing/device-matrix.md` with the date, build and pass/fail per row.
+Each release runs a written checklist per device: notifications at time/after reboot/after time-zone change, widget refresh at the day boundary, F\*CK//DISTRACTIONS detection and overlay over 50 switches, survival after reboot and app update, Advanced Protection behaviour (where available), restricted-settings flow for sideloaded installs. Results are kept in `docs/testing/device-matrix.md` with the date, build and pass/fail per row.
 
 ## 7. Continuous integration (GitHub Actions)
 

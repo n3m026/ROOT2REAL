@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import io.github.luffy016.roottoreal.data.Repo
 import java.lang.ref.WeakReference
 
-/** Android: SharedPreferences, the SWIGO widget, AlarmManager reminders and BLOCK//IT app blocking. */
+/** Android: SharedPreferences, the SWIGO widget, AlarmManager reminders and F*CK//DISTRACTIONS app blocking. */
 class AndroidPlatform(private val ctx: Context) : Platform {
     override val kind = Platform.Kind.Android
     override val dataDir: String get() = ctx.filesDir.path

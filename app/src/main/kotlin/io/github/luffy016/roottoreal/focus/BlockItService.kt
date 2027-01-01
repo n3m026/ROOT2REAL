@@ -5,24 +5,40 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.animation.OvershootInterpolator
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.ui.graphics.toArgb
 import io.github.luffy016.roottoreal.MainActivity
+import io.github.luffy016.roottoreal.R
 import io.github.luffy016.roottoreal.RtrApp
 import io.github.luffy016.roottoreal.hooks.snapshot
+import io.github.luffy016.roottoreal.ui.Looks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,18 +46,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * BLOCK//IT enforcement (08-block-it §4.2). It reads which app is in front from the window list (not from whichever
+ * F*CK//DISTRACTIONS enforcement (08-block-it §4.2). It reads which app is in front from the window list (not from whichever
  * package sent the event, so a notification popping up or the shade opening can't lift the cover), and, in Instagram
  * and YouTube only, whether the Reels or Shorts player is on screen, by view id. No text is read, nothing is stored.
  * The block screen is an accessibility overlay drawn by this service, so no background activity launch is needed.
  * Outside focus sessions, "Earn your scroll" (if on) covers the chosen apps until today's first quest is done,
  * and the Reels and Shorts blocks (if on) send the user back out of those players.
  * Never over the lock screen or system UI: the cover steps aside for them and comes back when they close.
+ * Every cover and back-out counts as a dodge (Focus.dodge), shown on the cover and on the focus screen.
  */
+/** Cover headlines, rotated by the day's dodge count so the wall doesn't go stale. */
+private val NOPES = listOf("Nope.", "Not now.", "Nice try.", "Back to it.", "Denied.")
+
 class BlockItService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var overlay: LinearLayout? = null
+    private var overlay: View? = null
     private val lastLogged = HashMap<String, Long>()
+    private val lastDodge = HashMap<String, Long>()
+    private var attempt: String? = null // the blocked app whose current visit was already counted as a dodge
     private val bypassed = HashSet<String>() // Normal mode: allowed after the deliberate hold, for this session only
     private var bypassSession = 0L
     private val earnOpen = HashMap<String, Long>() // "Open anyway" on the earn screen: that app is left alone until this time
@@ -58,6 +80,7 @@ class BlockItService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         Focus.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
+        Looks.load() // the covers wear the app's look, even when the app itself hasn't been opened since boot
         listen()
     }
 
@@ -102,6 +125,7 @@ class BlockItService : AccessibilityService() {
             if (pkg == packageName) { hide(); return }
         }
         front = pkg
+        if (pkg != attempt) attempt = null // left the blocked app: coming back is a new attempt
         if (Focus.blockedFeeds(this).any { pkg in it.packages }) checkFeedSoon()
         val f = Focus.active(this)
         // Enforcement ends exactly at endAt even if the end alarm is late (08 §4.2).
@@ -119,30 +143,32 @@ class BlockItService : AccessibilityService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun show(f: ActiveFocus, pkg: String) {
         if (overlay != null) return
-        val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
         val minutes = ((f.endAt - System.currentTimeMillis()) / 60_000) + 1
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#FF0B0D10")); setPadding(64, 64, 64, 64)
-        }
-        fun text(s: String, size: Float, color: String) = TextView(this).apply { text = s; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER; setPadding(0, 12, 0, 12) }
-        box.addView(text("BLOCK//IT", 14f, "#3DDC84"))
-        box.addView(text("$label is blocked", 24f, "#E6E8EB"))
-        box.addView(text("$minutes min of focus left", 16f, "#9AA3AD"))
-        box.addView(Button(this).apply { text = "Go home"; setOnClickListener { hide(); performGlobalAction(GLOBAL_ACTION_HOME) } })
-        // The phone is never blocked: emergencies always stay one tap away (08 §5).
-        box.addView(Button(this).apply {
-            text = "Phone"
-            setOnClickListener { hide(); startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        })
-        if (f.mode == FocusMode.NORMAL) box.addView(Button(this).apply {
-            text = "Hold 5 s to open anyway"
+        val n = coverDodge(pkg)
+        val l = Looks.look
+        val box = cover(R.drawable.swigo_angry, NOPES[n % NOPES.size], "${appLabel(pkg)} is locked for $minutes more min.", "Dodge #$n today")
+        box.addView(homeButton(l.done.toArgb(), l.bg.toArgb()))
+        box.addView(phoneButton())
+        if (f.mode == FocusMode.NORMAL) box.addView(button("Hold 5 s to open anyway", null, l.muted.toArgb(), outline = false) {}.apply {
+            val idle = text
             var downAt = 0L
+            val tick = object : Runnable {
+                override fun run() {
+                    val s = 5 - (System.currentTimeMillis() - downAt) / 1000
+                    text = if (s > 0) "Keep holding… $s" else "Let go to open"
+                    if (s > 0) postDelayed(this, 200)
+                }
+            }
             setOnTouchListener { _, e ->
                 when (e.action) {
-                    MotionEvent.ACTION_DOWN -> downAt = System.currentTimeMillis()
-                    MotionEvent.ACTION_UP -> if (System.currentTimeMillis() - downAt >= 5_000) {
-                        bypassed += pkg; hide()
-                        scope.launch { (application as RtrApp).repo.logBlock(f.id, pkg, "bypassed") }
+                    MotionEvent.ACTION_DOWN -> { downAt = System.currentTimeMillis(); post(tick) }
+                    MotionEvent.ACTION_CANCEL -> { removeCallbacks(tick); text = idle }
+                    MotionEvent.ACTION_UP -> {
+                        removeCallbacks(tick); text = idle
+                        if (System.currentTimeMillis() - downAt >= 5_000) {
+                            bypassed += pkg; hide()
+                            scope.launch { (application as RtrApp).repo.logBlock(f.id, pkg, "bypassed") }
+                        }
                     }
                 }
                 true
@@ -170,9 +196,10 @@ class BlockItService : AccessibilityService() {
         lastBack = now
         performGlobalAction(if (backs > 3) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
         android.util.Log.i("BlockIt", "${feed.name} player on screen in $pkg: ${if (backs > 3) "home" else "back"} #$backs")
+        val n = feedDodge(pkg)
         if (now - lastToast > 4000) {
             lastToast = now
-            Toast.makeText(this, "${feed.label} are blocked. SWIGO sent you back.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Nope. ${feed.label} are blocked. Dodge #$n today.", Toast.LENGTH_SHORT).show()
         }
         main.postDelayed({ checkFeed() }, 1100)
     }
@@ -219,48 +246,111 @@ class BlockItService : AccessibilityService() {
     }
 
     private fun showEarn(pkg: String, left: Int, strict: Boolean) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#FF0B0D10")); setPadding(64, 64, 64, 64)
-        }
-        fun text(s: String, size: Float, color: String) = TextView(this).apply { text = s; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER; setPadding(0, 12, 0, 12) }
-        box.addView(text("EARN YOUR SCROLL", 14f, "#3DDC84"))
-        box.addView(text(if (left == 1) "1 quest left. 5 minutes first?" else "$left quests left. 5 minutes first?", 24f, "#E6E8EB"))
-        box.addView(text("SWIGO unlocks this app for today after your first quest.", 16f, "#9AA3AD"))
-        box.addView(Button(this).apply {
-            text = "Start 5 min"
-            setOnClickListener {
-                hide()
-                startActivity(Intent(this@BlockItService, MainActivity::class.java).putExtra("sprint", true)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-            }
+        coverDodge(pkg)
+        val l = Looks.look
+        val box = cover(R.drawable.swigo_curious, "Earn your scroll.", "One quest opens ${appLabel(pkg)} for the rest of today.",
+            if (left == 1) "1 quest left" else "$left quests left")
+        box.addView(button("Start 5 min", l.highlight.toArgb(), l.onHighlight.toArgb()) {
+            hide()
+            startActivity(Intent(this, MainActivity::class.java).putExtra("sprint", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         })
-        box.addView(Button(this).apply { text = "Go home"; setOnClickListener { hide(); performGlobalAction(GLOBAL_ACTION_HOME) } })
-        // The phone is never blocked: emergencies always stay one tap away (08 §5).
-        box.addView(Button(this).apply {
-            text = "Phone"
-            setOnClickListener { hide(); startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        })
+        box.addView(homeButton(null, l.ink.toArgb()))
+        box.addView(phoneButton())
         // Not disabled while counting: a disabled button's grey text is unreadable on some themes, so taps are ignored instead.
-        if (!strict) box.addView(Button(this).apply {
+        if (!strict) box.addView(button("", null, l.muted.toArgb(), outline = false) {}.apply {
             var left = 10
             fun tick() {
-                if (this@BlockItService.overlay !== box) return // a bare `overlay` here is the button's own View.getOverlay()
+                if (!isAttachedToWindow) return // the cover is gone
                 text = if (left > 0) "Open anyway in $left s" else "Open anyway"
                 if (left-- > 0) postDelayed(::tick, 1000)
             }
-            post(::tick) // runs once the cover is on screen; called now, overlay isn't this box yet and the countdown never starts
+            post(::tick) // runs once the cover is on screen
             setOnClickListener { if (left < 0) { earnOpen[pkg] = System.currentTimeMillis() + 15 * 60_000; hide() } }
         })
         addOverlay(box)
     }
 
+    /** Covers: one dodge per visit, so the shade or a notification over the cover doesn't count twice. Returns today's count. */
+    private fun coverDodge(pkg: String): Int = if (attempt == pkg) Focus.dodgesToday(this) else { attempt = pkg; Focus.dodge(this) }
+
+    /** Reels and Shorts: one try fires many events while the app stays in front, so each app counts once per 30 s. */
+    private fun feedDodge(pkg: String): Int {
+        val now = System.currentTimeMillis()
+        if (now - (lastDodge[pkg] ?: 0) < 30_000) return Focus.dodgesToday(this)
+        lastDodge[pkg] = now
+        return Focus.dodge(this)
+    }
+
+    private fun appLabel(pkg: String) =
+        runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** The wall: the app's look, the name, SWIGO popping in, a headline and a badge. The caller adds the buttons. */
+    private fun cover(pose: Int, headline: String, sub: String, badge: String): LinearLayout {
+        val l = Looks.look
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(28), dp(36), dp(28), dp(36)) }
+        box.addView(text(SpannableString("F*CK//DISTRACTIONS").apply {
+            setSpan(ForegroundColorSpan(l.flame.toArgb()), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(l.muted.toArgb()), 4, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }, 14f, l.ink.toArgb()).apply { typeface = Typeface.MONOSPACE })
+        box.addView(ImageView(this).apply {
+            setImageResource(pose)
+            layoutParams = LinearLayout.LayoutParams(dp(136), dp(136)).apply { topMargin = dp(16) }
+            // Pops in with a little overshoot; "Remove animations" in Android settings makes it instant.
+            // Scale only: an alpha fade-in left SWIGO invisible on this overlay window (seen on the emulator).
+            scaleX = 0.6f; scaleY = 0.6f
+            post { animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(OvershootInterpolator(2.2f)).start() }
+        })
+        box.addView(text(headline, 34f, l.ink.toArgb(), top = 8).apply { typeface = Typeface.DEFAULT_BOLD })
+        box.addView(text(sub, 16f, l.muted.toArgb(), top = 4))
+        box.addView(text(badge, 14f, l.highlight.toArgb(), top = 14).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            background = GradientDrawable().apply { cornerRadius = dp(99).toFloat(); setColor(l.raised.toArgb()); setStroke(dp(1), l.highlight.toArgb()) }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(14); bottomMargin = dp(12) }
+        })
+        return box
+    }
+
+    private fun text(s: CharSequence, size: Float, color: Int, top: Int = 0) = TextView(this).apply {
+        text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+    }
+
+    /** A rounded button: filled ([fill]), outlined, or bare text for the quiet ways past the wall. */
+    private fun button(label: String, fill: Int?, ink: Int, outline: Boolean = fill == null, onClick: () -> Unit) = Button(this).apply {
+        text = label; isAllCaps = false; textSize = 16f; setTextColor(ink); minHeight = dp(52); minimumHeight = dp(52); stateListAnimator = null
+        val r = dp(16).toFloat()
+        val shape = GradientDrawable().apply { cornerRadius = r; setColor(fill ?: Color.TRANSPARENT); if (outline) setStroke(dp(1), Looks.look.border.toArgb()) }
+        background = RippleDrawable(ColorStateList.valueOf((ink and 0x00FFFFFF) or 0x33000000), shape, GradientDrawable().apply { cornerRadius = r; setColor(Color.WHITE) })
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
+        setOnClickListener { onClick() }
+    }
+
+    /** The way out, paid in coins a few times a day (Focus.goneHome). */
+    private fun homeButton(fill: Int?, ink: Int) = button(if (Focus.outPays(this)) "Go home   +${Focus.OUT_COINS} coins" else "Go home", fill, ink) {
+        hide(); performGlobalAction(GLOBAL_ACTION_HOME)
+        if (Focus.goneHome(this)) Toast.makeText(this, "+${Focus.OUT_COINS} coins. Good dodge.", Toast.LENGTH_SHORT).show()
+    }
+
+    // The phone is never blocked: emergencies always stay one tap away (08 §5).
+    private fun phoneButton() = button("Phone", null, Looks.look.ink.toArgb()) {
+        hide(); startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Scrolls when it doesn't fit (big fonts, landscape), so Phone is always reachable. */
     private fun addOverlay(box: LinearLayout) {
+        val root = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Looks.look.bg.toArgb()); addView(box) }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT,
         )
-        getSystemService(WindowManager::class.java).addView(box, params)
-        overlay = box
+        getSystemService(WindowManager::class.java).addView(root, params)
+        overlay = root
+        root.post { root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS) }
     }
 
     private fun hide() {

@@ -64,7 +64,7 @@ suspend fun Repo.claimBonus(a: Active) {
     if (n >= b.goal) chest(a, "bonus", "bonus:${a.enrollment.id}:${a.today()}")
 }
 
-/** Saves today's [Snapshot] for BLOCK//IT, the widget and reminders, and returns it. */
+/** Saves today's [Snapshot] for F*CK//DISTRACTIONS, the widget and reminders, and returns it. */
 suspend fun Repo.snapshot(a: Active): Snapshot {
     val e = a.enrollment.id
     val today = a.today()

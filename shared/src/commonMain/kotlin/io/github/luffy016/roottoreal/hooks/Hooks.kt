@@ -51,7 +51,7 @@ import kotlinx.serialization.json.Json
 )
 
 /**
- * What today looks like, saved whenever the app, the widget or a reminder looks at the plan. BLOCK//IT reads it
+ * What today looks like, saved whenever the app, the widget or a reminder looks at the plan. F*CK//DISTRACTIONS reads it
  * instantly (no database in the accessibility callback) and iOS plans a week of reminders from it.
  */
 @Serializable data class Snapshot(

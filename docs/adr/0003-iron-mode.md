@@ -12,6 +12,6 @@ Iron Mode means: no bypass for blocked apps, early exit only via a cooling-off p
 
 ## Consequences
 
-- BLOCK//IT never blocks the dialer, emergency functions, System UI, Settings, the launcher or keyboards (08 §5).
+- F\*CK//DISTRACTIONS never blocks the dialer, emergency functions, System UI, Settings, the launcher or keyboards (08 §5).
 - Iron Mode can be made stronger later only through legitimate means: scheduled pre-commitment windows (v1.x), honest history and, as research, device-owner mode on a dedicated factory-reset study device.
 - Still open (sub-question of D3): whether the default SMS app is always unblockable. The current default is yes.

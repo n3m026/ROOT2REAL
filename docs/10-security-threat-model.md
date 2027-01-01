@@ -1,7 +1,7 @@
 # ROOT//TO//REAL — Security Threat Model
 
 **Version:** 0.1 (Phase 0 draft) · Method: assets → trust boundaries → STRIDE per boundary → mitigations → residual risk.
-Related: [RTR §15.3](../spec/RTR-SPEC.md) · [VALIDATION.md](../spec/VALIDATION.md) · [08 BLOCK//IT](08-block-it.md) · [02 SRS SEC/PRIV](02-srs.md)
+Related: [RTR §15.3](../spec/RTR-SPEC.md) · [VALIDATION.md](../spec/VALIDATION.md) · [08 F\*CK//DISTRACTIONS](08-block-it.md) · [02 SRS SEC/PRIV](02-srs.md)
 
 ---
 
@@ -12,7 +12,7 @@ Related: [RTR §15.3](../spec/RTR-SPEC.md) · [VALIDATION.md](../spec/VALIDATION
 | Learning progress, history, XP | Months of the user's effort. Losing it destroys trust. |
 | Journal entries and attachments | May contain sensitive material: lab screenshots, logs, notes about work or employers. |
 | Accessibility privilege | A powerful capability. If abused, it could observe app usage. |
-| Device usability and safety | BLOCK//IT must never prevent emergency calls or normal device control. |
+| Device usability and safety | F\*CK//DISTRACTIONS must never prevent emergency calls or normal device control. |
 | The user's trust in claims | "Offline", "no tracking", "only reads package names" must be verifiably true. |
 | Release signing key / package identity | Needed to ship updates and for Android developer verification. Loss is unrecoverable. |
 
@@ -162,7 +162,7 @@ flowchart LR
 
 | Risk | Why accepted |
 |---|---|
-| A user can always disable BLOCK//IT | Required by policy and safety. Communicated honestly |
+| A user can always disable F\*CK//DISTRACTIONS | Required by policy and safety. Communicated honestly |
 | Self-reported completion can be false | Unverifiable offline. Mitigated by making cheating pointless |
 | Data on a rooted or compromised device can be read | Outside the app's control |
 | Notification and widget timing depends on OEMs | Platform reality. Mitigated by catch-up and an explanation |

@@ -418,7 +418,7 @@ class Repo(private val db: RtrDb) {
         a.hooks?.let(Hooks::restore)
     }
 
-    // ---- BLOCK//IT ----
+    // ---- F*CK//DISTRACTIONS ----
 
     suspend fun logicalToday(): LocalDate = active()?.today() ?: today()
 
@@ -445,7 +445,7 @@ class Repo(private val db: RtrDb) {
     }
 
     fun blockCount(id: Long) = dao.blockCount(id)
-    fun recentFocus() = dao.recentFocus()
+    fun focusMinutesOn(day: LocalDate) = dao.focusMinutesOn(day.toString())
 
     // ---- statistics: read-only streams of stored records ----
     fun xpFlow() = dao.xpFlow()

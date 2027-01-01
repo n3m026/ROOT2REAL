@@ -338,7 +338,7 @@ private fun DrawScope.drawStroke(s: List<Float>, color: Color) {
 }
 
 /**
- * "Start 5 min": a tiny first step on the next quest, from a notification, the missing-you card or BLOCK//IT.
+ * "Start 5 min": a tiny first step on the next quest, from a notification, the missing-you card or F*CK//DISTRACTIONS.
  * Five minutes, then "+5" to keep going; ten minutes keep the day (the minimum day), so the streak is safe.
  */
 @Composable

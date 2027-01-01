@@ -29,7 +29,7 @@ import io.github.luffy016.roottoreal.hooks.keepDay
 
 /**
  * Focus session where other apps can't be blocked (desktop, iOS without Screen Time): a timer and SWIGO watching.
- * Android shows BLOCK//IT instead.
+ * Android shows F*CK//DISTRACTIONS instead.
  */
 @Composable
 fun PlainFocusScreen(modifier: Modifier, onClose: () -> Unit) {

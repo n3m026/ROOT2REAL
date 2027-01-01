@@ -17,7 +17,7 @@ This packet is the entry point to the Phase 0 deliverables. It summarizes the an
 | 8–10 | Import flowchart, daily task lifecycle, quiz lifecycle | [05-engine-flows.md](05-engine-flows.md) |
 | 11 | Spaced repetition design | [06-spaced-repetition.md](06-spaced-repetition.md) |
 | 12 | Championship scoring design | [07-championship-scoring.md](07-championship-scoring.md) |
-| 13 | BLOCK//IT enforcement architecture | [08-block-it.md](08-block-it.md) |
+| 13 | F\*CK//DISTRACTIONS enforcement architecture | [08-block-it.md](08-block-it.md) |
 | 14–15 | Notification scheduling flow, widget update flow | [09-notifications-and-widget.md](09-notifications-and-widget.md) |
 | 16 | Roadmap versioning flow | [05-engine-flows.md §4](05-engine-flows.md) + [../spec/COMPATIBILITY.md](../spec/COMPATIBILITY.md) |
 | 17 | Security threat model | [10-security-threat-model.md](10-security-threat-model.md) |
@@ -25,7 +25,7 @@ This packet is the entry point to the Phase 0 deliverables. It summarizes the an
 | 19 | Development milestones | [12-milestones.md](12-milestones.md) |
 | 20 | GitHub repository structure | [13-repository-structure.md](13-repository-structure.md) |
 
-**Suggested reading order:** this file → PRD → RTR spec → 03 → 08 (BLOCK//IT) → the rest as needed. All diagrams are Mermaid. They render on GitHub, or in VS Code with a Mermaid preview extension.
+**Suggested reading order:** this file → PRD → RTR spec → 03 → 08 (F\*CK//DISTRACTIONS) → the rest as needed. All diagrams are Mermaid. They render on GitHub, or in VS Code with a Mermaid preview extension.
 
 ## 2. Analysis: what the product really is
 
@@ -34,7 +34,7 @@ This packet is the entry point to the Phase 0 deliverables. It summarizes the an
 3. **Nothing important may depend on background execution.** Android can and does delay or kill background work. Day closing therefore works as a *deterministic catch-up*: whenever the app runs, it processes any unclosed days in order, with the same result as if it had run at midnight. Alarms exist to make reminders and the widget *timely*. They're never needed for correctness.
 4. **The four measures need four separate pipelines.** XP (ledger), progress (task states), performance (day records, attempts) and mastery (card states) are stored and computed independently. That makes "never interchangeable" a structural property, not a promise.
 5. **The AI-generation workflow shapes the format.** External AI tools have output limits and make predictable mistakes (typos in member names, invented URLs, forward dependencies). RTR answers this with fragments, a strict schema that catches typos, validation codes, and a copyable repair report that loops back into the AI tool, without any AI in the app.
-6. **BLOCK//IT has to be honest to be shippable.** A user can always turn off an accessibility service, and Google Play forbids preventing it. So the modes are designed as escalating *commitment*, not escalating *lock-down* (§3, R1).
+6. **F\*CK//DISTRACTIONS has to be honest to be shippable.** A user can always turn off an accessibility service, and Google Play forbids preventing it. So the modes are designed as escalating *commitment*, not escalating *lock-down* (§3, R1).
 
 ## 3. Technical risks
 
@@ -92,7 +92,7 @@ Likelihood/impact: H = high, M = medium, L = low.
 | Product | Honesty about self-reported completion | Stated in the spec. Anti-inflation instead of anti-cheat · RTR §8.3, 07 §2.2 |
 | Product | Comparability of XP for future leaderboards | Needs a normalized measure. Out of scope · 07 §8 |
 | Platform | Distribution channel, developer verification, app id, min SDK | Decisions D2, D11, D8 |
-| Platform | Test devices for BLOCK//IT, notifications and the widget | **Input needed**: which phones you have (§6) |
+| Platform | Test devices for F\*CK//DISTRACTIONS, notifications and the widget | **Input needed**: which phones you have (§6) |
 
 ## 5. Decisions needed
 
@@ -118,7 +118,7 @@ Sequence changes S1–S3 ([12 §2](12-milestones.md)) also need your approval.
 ## 6. Inputs needed from you
 
 1. **Your original 186-day roadmap** (any format). It's the source of truth for Phase 2's conversion and the RTR 1.0 freeze. Nothing in these documents invents its content.
-2. **Your test phones**: manufacturer, model and Android version. At least one is needed for the Phase 1 BLOCK//IT spike.
+2. **Your test phones**: manufacturer, model and Android version. At least one is needed for the Phase 1 F\*CK//DISTRACTIONS spike.
 3. **Answers to D1–D12**, plus approval of S1–S3 and of the architecture as a whole.
 
 ## 7. Verification status of this packet

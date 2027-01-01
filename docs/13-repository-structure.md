@@ -16,9 +16,9 @@ root-to-real/                       (repository name: decision D11)
 │   ├── 00-architecture-review.md   start here: analysis, risks, missing requirements, decisions
 │   ├── 01-prd.md … 13-repository-structure.md
 │   ├── adr/                        architecture decision records (one file per decision, from Phase 1)
-│   ├── spikes/                     spike reports (e.g. BLOCK//IT feasibility)
+│   ├── spikes/                     spike reports (e.g. F*CK//DISTRACTIONS feasibility)
 │   ├── testing/device-matrix.md    recorded device test results
-│   └── user/                       user guide: importing, activation, BLOCK//IT setup per OEM, export/restore
+│   └── user/                       user guide: importing, activation, F*CK//DISTRACTIONS setup per OEM, export/restore
 │
 ├── spec/                           RTR: independent of the app; may be implemented by others
 │   ├── RTR-SPEC.md
